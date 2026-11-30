@@ -370,12 +370,26 @@ async function showApp(email){
 (async()=>{
   if (DEMO){ $("#demoBanner").hidden=false; showApp(null); return; }
   sb = supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey);
-  const { data:{ session } } = await sb.auth.getSession();
-  if (session) return showApp(session.user.email);
-  $("#loginBox").hidden=false;
-  sb.auth.onAuthStateChange((_ev, s)=>{ if (s && $("#app").hidden) showApp(s.user.email); });
   const creds = () => ({ email:$("#loginEmail").value.trim(), password:$("#loginPass").value });
   const msg = t => $("#loginMsg").textContent = t;
+  // Only team emails may use the site: the server answers, and anyone else is signed out at once.
+  let checking = false;
+  async function enter(s){
+    if (checking || !$("#app").hidden) return;
+    checking = true;
+    const { data:{ session:cur } } = await sb.auth.getSession();
+    if (!cur) { checking = false; return; }
+    const { data:ok, error } = await sb.rpc("is_team_member");
+    checking = false;
+    if (!error && ok === true) return showApp(s.user.email);
+    await sb.auth.signOut();
+    $("#loginBox").hidden=false; $("#app").hidden=true;
+    msg(error ? "Não foi possível confirmar o acesso: "+error.message : "Este email não tem acesso. Só os emails da equipa podem entrar.");
+  }
+  const { data:{ session } } = await sb.auth.getSession();
+  $("#loginBox").hidden=false;
+  if (session) await enter(session);
+  sb.auth.onAuthStateChange((_ev, s)=>{ if (s) setTimeout(()=>enter(s), 0); });
   $("#loginForm").onsubmit = async e=>{
     e.preventDefault();
     const { error } = await sb.auth.signInWithPassword(creds());
