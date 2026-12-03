@@ -102,10 +102,13 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 .more{display:none;background:none;border:0;padding:0;color:var(--accent);font-size:.8rem;font-weight:500;cursor:pointer}
 .notes.long + .more{display:inline}
 .tag.flag{background:var(--surface);color:var(--fg)}
-.tag.flag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:5px}
+.tag.flag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:5px;box-sizing:border-box;border:2px solid var(--b,var(--f))}
+/* Late pins: bigger red circle with "!", so they never look like the red ITED pins. */
+.late-pin{width:26px;height:26px;border-radius:50%;background:#b71c1c;border:3px solid #3d0000;color:#fff;font:700 15px/20px var(--body);text-align:center;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.4)}
+.legend .late{display:inline-block;width:14px;height:14px;border-radius:50%;background:#b71c1c;border:2px solid #3d0000;color:#fff;font:700 9px/10px var(--body);text-align:center;margin-right:4px;vertical-align:-2px}
 .pnotes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin:6px 0;padding-top:6px;border-top:1px solid #dde2ea}
 .legend{background:#fff;color:#1b2330;padding:7px 10px;border-radius:8px;font:12px/1.6 var(--body);box-shadow:0 1px 4px rgba(0,0,0,.25)}
-.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:2px solid var(--b,#fff);box-shadow:0 0 0 1px rgba(0,0,0,.15);box-sizing:border-box}
 .leaflet-popup-content{font-family:var(--body)}
 .leaflet-popup-content b{display:block;margin-bottom:2px}
 .pin-count{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
@@ -144,7 +147,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
       <button type="button" data-scope="mine" aria-pressed="false">🔒 Os meus privados<span class="n" id="nMine"></span></button>
     </div>
     <div class="privnote" id="privNote" hidden>Só você vê estes lembretes. O resto da equipa não tem acesso a eles.</div>
-    <div class="banner" id="v2Banner" hidden>Os lembretes privados e os tipos (Spectrum, RED, ITED) ainda não estão ativos: falta atualizar a base de dados no Supabase. Tudo o resto funciona normalmente.</div>
+    <div class="banner" id="v2Banner" hidden>Algumas novidades (tipos e lembretes privados) ainda não estão ativas: falta atualizar a base de dados no Supabase. Tudo o resto funciona normalmente.</div>
     <div class="banner" id="demoBanner" hidden>Modo de demonstração: os itens ficam guardados só neste navegador. Preencha o <code>config.js</code> para partilhar a lista com a equipa.</div>
 
     <form class="card" id="addForm" autocomplete="off">
@@ -152,13 +155,16 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
         <input id="fTitle" required maxlength="200" placeholder="ex.: Verificar o portão avariado no armazém">
       </label>
       <label>Quem
-        <input id="fWho" list="people" maxlength="40" placeholder="Qualquer pessoa">
+        <select id="fWho" required></select>
       </label>
       <label>Prazo (opcional)
         <input id="fDue" type="date">
       </label>
-      <label id="flagField">Tipo (opcional)
-        <select id="fFlag"><option value="">—</option><option>Spectrum</option><option>RED</option><option>ITED</option></select>
+      <label id="flagField">Tipo
+        <select id="fFlag"></select>
+      </label>
+      <label class="full" id="otherField" hidden>Qual é o tipo?
+        <input id="fOther" maxlength="60" placeholder="Escreva o tipo">
       </label>
       <label class="full">Local (opcional)
         <span class="place">
@@ -187,7 +193,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
         <button type="button" data-view="all" aria-pressed="false">Todos</button>
       </div>
       <select id="whoFilter" aria-label="Filtrar por pessoa"></select>
-      <select id="flagFilter" aria-label="Filtrar por tipo"><option value="">Todos os tipos</option><option>Spectrum</option><option>RED</option><option>ITED</option><option value="__none">Sem tipo</option></select>
+      <select id="flagFilter" aria-label="Filtrar por tipo"></select>
       <input type="search" id="q" placeholder="Pesquisar" aria-label="Pesquisar">
     </div>
     <div class="pin-count" id="pinCount"></div>
@@ -249,18 +255,43 @@ const map = L.map("map",{zoomControl:true}).setView(CFG.mapCenter || [39.5,-8.0]
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
 let draftPin = null, fitted = false, markers = new Map();
-// Flag colours avoid red, which always means "late".
-const FLAGS = { Spectrum:"#8340c8", RED:"#2e8b3e", ITED:"#0b93b5" };
-const pinColor = i => { const s=dueState(i); return i.done ? "#8a94a3" : s==="over" ? "#c23b2e" : (i.flag && FLAGS[i.flag]) ? FLAGS[i.flag] : s==="today" ? "#d08a00" : "#2f5bd3"; };
-// V2 = the database has the new columns (flag, private, owner). Until then the new features stay hidden.
-let V2 = DEMO;
+// Types: fill colour and (optional) border colour. Late reminders use their own pin (big red with "!").
+const FLAGS = { Espectro:{c:"#8340c8"}, RED:{c:"#f2c200"}, ITED:{c:"#e53935"}, Postal:{c:"#ffffff",b:"#d32f2f"}, IAs:{c:"#4fc3f7"}, Outro:{c:"#4a5260"} };
+const flagStyle = f => FLAGS[f] ? `--f:${FLAGS[f].c};--b:${FLAGS[f].b||FLAGS[f].c}` : "--f:#999";
+const flagLabel = i => i.flag==="Outro" && i.flag_other ? "Outro: "+i.flag_other : i.flag;
+const flagTag = i => i.flag ? `<span class="tag flag" style="${flagStyle(i.flag)}">${esc(flagLabel(i))}</span>` : "";
+const pinColor = i => { const s=dueState(i); return i.done ? "#8a94a3" : (i.flag && FLAGS[i.flag]) ? FLAGS[i.flag].c : s==="today" ? "#d08a00" : "#2f5bd3"; };
+$("#fFlag").innerHTML = `<option value="">Escolher…</option>` + Object.keys(FLAGS).map(k=>`<option value="${k}">${k==="Outro"?"Outro (escrever)":k}</option>`).join("");
+$("#flagFilter").innerHTML = `<option value="">Todos os tipos</option>` + Object.keys(FLAGS).map(k=>`<option>${k}</option>`).join("") + `<option value="__none">Sem tipo</option>`;
+$("#fFlag").onchange = () => { const o = $("#fFlag").value==="Outro"; $("#otherField").hidden = !o; $("#fOther").required = o; if (o) $("#fOther").focus(); };
+// The 4 people. Each signed-in email is matched to its name (config.js teamNames can set it explicitly).
+const TEAM = ["Francisco Graterol","Duarte Pita","Ricardo Henriques","Nelson Melim"];
+const plain = s => String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function nameForEmail(email){
+  if (!email) return "";
+  const fixed = (CFG.teamNames||{})[plain(email)]; if (fixed) return fixed;
+  const local = plain(email.split("@")[0]);
+  return TEAM.find(n => { const [f,...r]=plain(n).split(" "), l=r[r.length-1];
+    return (local.includes(f) && local.includes(l)) || local===f[0]+l || local===f+l[0] || local===f+"."+l[0] || local===f[0]+"."+l; }) || "";
+}
+let me = "";
+function fillWho(value){
+  const extra = value && !TEAM.includes(value) ? [value] : [];
+  $("#fWho").innerHTML = `<option value="">Escolher…</option>` + [...TEAM,...extra].map(n=>`<option>${esc(n)}</option>`).join("");
+  $("#fWho").value = value || "";
+}
+fillWho("");
+// V2 = the database has the new columns (flag, private, owner); V3 = it also has the new types (flag_other).
+// Until the database is updated, the matching features stay hidden and everything else works as before.
+let V2 = DEMO, V3 = DEMO;
 const legend = L.control({position:"bottomleft"});
 legend.onAdd = () => { const d=L.DomUtil.create("div","legend");
   const row=(c,t)=>`<div><i style="background:${c}"></i>${t}</div>`;
-  d.innerHTML = row("#c23b2e","Atrasado") + (V2 ? Object.entries(FLAGS).map(([k,c])=>row(c,k)).join("") : "") + row("#d08a00","Para hoje") + row("#2f5bd3", V2?"Sem tipo":"Pendente") + row("#8a94a3","Feito");
+  const row2=(f,t)=>`<div><i style="background:${FLAGS[f].c};--b:${FLAGS[f].b||"#fff"}"></i>${t}</div>`;
+  d.innerHTML = `<div><span class="late">!</span>Atrasado</div>` + (V3 ? Object.keys(FLAGS).map(k=>row2(k,k)).join("") : "") + row("#d08a00","Para hoje") + row("#2f5bd3", V3?"Sem tipo":"Pendente") + row("#8a94a3","Feito");
   return d; };
 function popupHtml(i){
-  return `<b>${esc(i.title)}</b>${i.flag?`<span class="tag flag" style="--f:${FLAGS[i.flag]||"#999"}">${esc(i.flag)}</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(i.who)+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
+  return `<b>${esc(i.title)}</b>${i.flag?flagTag(i)+"<br>":""}${dueState(i)==="over"?`<span class="tag over">Atrasado</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(i.who)+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
 }
 // Show a reminder's full text in a popup on the map (on its pin if it has one, otherwise in the middle of the map).
 function openOnMap(i){
@@ -311,16 +342,17 @@ map.on("click", e => {
 });
 
 function resetForm(){
-  editingId=null; $("#addForm").reset(); setDraftPlace("",null,null);
+  editingId=null; $("#addForm").reset(); setDraftPlace("",null,null); fillWho(me); $("#otherField").hidden=true; $("#fOther").required=false;
   $("#saveBtn").textContent = scope==="mine" ? "Adicionar aos privados" : "Adicionar"; $("#cancelEdit").hidden=true;
 }
 $("#cancelEdit").onclick = () => { resetForm(); render(); };
 $("#addForm").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const d = { title:$("#fTitle").value.trim(), who:$("#fWho").value.trim(), due:$("#fDue").value||null, notes:$("#fNotes").value.trim(),
+  const d = { title:$("#fTitle").value.trim(), who:$("#fWho").value, due:$("#fDue").value||null, notes:$("#fNotes").value.trim(),
               place:$("#fPlace").value.trim() || draft.place || "", lat:draft.lat, lng:draft.lng };
   if (!d.title) return;
-  if (V2) d.flag = $("#fFlag").value || null;
+  if (V3){ d.flag = $("#fFlag").value || null; d.flag_other = d.flag==="Outro" ? $("#fOther").value.trim() : null;
+    if (!d.flag || (d.flag==="Outro" && !d.flag_other)) { toast("Escolha o tipo."); return; } }
   const extra = (V2 && scope==="mine") ? {private:true} : {};
   $("#saveBtn").disabled = true;
   const ok = editingId ? await save(()=>store.update(editingId,d),"Guardado") : await save(()=>store.add({...d, ...extra, done:false}), scope==="mine"?"Adicionado aos seus privados":"Adicionado");
@@ -329,7 +361,7 @@ $("#addForm").addEventListener("submit", async ev => {
 });
 function startEdit(i){
   editingId=i.id; confirmDel=null;
-  $("#fTitle").value=i.title||""; $("#fWho").value=i.who||""; $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||""; $("#fFlag").value=i.flag||"";
+  $("#fTitle").value=i.title||""; fillWho(i.who||""); $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||""; $("#fFlag").value=i.flag||""; $("#fOther").value=i.flag_other||""; $("#fFlag").onchange();
   setDraftPlace(i.place||"", i.lat, i.lng);
   $("#saveBtn").textContent="Guardar alterações"; $("#cancelEdit").hidden=false;
   $("#addForm").scrollIntoView({behavior:"smooth",block:"start"}); $("#fTitle").focus();
@@ -354,7 +386,7 @@ function visible(){
     if (who && who!=="__none" && (i.who||"").trim()!==who) return false;
     if (flagF==="__none" && i.flag) return false;
     if (flagF && flagF!=="__none" && i.flag!==flagF) return false;
-    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""} ${i.flag||""}`.toLowerCase().includes(q)) return false;
+    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""} ${i.flag||""} ${i.flag_other||""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -391,8 +423,10 @@ function render(){
   const pinned = list.filter(i=>i.lat!=null && i.lng!=null);
   $("#pinCount").textContent = list.length ? `${pinned.length} de ${list.length} no mapa` : "";
   pinned.forEach(i=>{
-    const todayRing = dueState(i)==="today" && i.flag && FLAGS[i.flag];
-    const m = L.circleMarker([i.lat,i.lng],{radius:9,color:todayRing?"#d08a00":"#fff",weight:todayRing?3:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
+    const st = dueState(i), F = !i.done && i.flag && FLAGS[i.flag], todayRing = st==="today" && F;
+    const m = st==="over"
+      ? L.marker([i.lat,i.lng],{icon:L.divIcon({className:"",html:'<div class="late-pin">!</div>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]}),zIndexOffset:1000,title:"Atrasado"}).addTo(pinLayer)
+      : L.circleMarker([i.lat,i.lng],{radius:9,color:todayRing?"#d08a00":(F&&F.b)?F.b:"#fff",weight:todayRing||(F&&F.b)?3:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
     m.bindPopup(popupHtml(i),{maxWidth:380,minWidth:260}); markers.set(i.id, m);
     m.on("click",()=>{ document.querySelectorAll("li.hl").forEach(x=>x.classList.remove("hl")); const li=document.getElementById("it-"+i.id); if(li){ li.classList.add("hl"); li.scrollIntoView({behavior:"smooth",block:"center"}); } });
   });
@@ -408,7 +442,7 @@ function itemHtml(i){
     <input type="checkbox" class="check" data-act="toggle" data-id="${i.id}" ${i.done?"checked":""} aria-label="Marcar como feito">
     <div style="min-width:0"><div class="t">${esc(i.title)}</div>
       ${i.notes?`<div class="notes" data-act="notes" data-id="${i.id}" title="Clique para ver a nota completa no mapa">${esc(i.notes)}</div><button class="more" data-act="notes" data-id="${i.id}">Ver nota completa</button>`:""}
-      <div class="meta">${i.flag?`<span class="tag flag" style="--f:${FLAGS[i.flag]||"#999"}">${esc(i.flag)}</span>`:""}${i.who?`<span class="tag who">${esc(i.who)}</span>`:""}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
+      <div class="meta">${flagTag(i)}${i.who?`<span class="tag who">${esc(i.who)}</span>`:""}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
       <div class="actions">${del}</div>
     </div></li>`;
 }
@@ -432,8 +466,11 @@ async function showApp(email){
   $("#loginBox").hidden=true; $("#app").hidden=false; map.invalidateSize();
   $("#whoAmI").innerHTML = email ? `Sessão iniciada como ${esc(email)} <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
   const lo=$("#logout"); if (lo) lo.onclick = async()=>{ await sb.auth.signOut(); location.reload(); };
-  if (!DEMO){ const { error } = await sb.from("reminders").select("flag,private,owner").limit(1); V2 = !error; }
-  $("#tabs").hidden = !V2; $("#flagField").hidden = !V2; $("#flagFilter").hidden = !V2; $("#v2Banner").hidden = V2;
+  if (!DEMO){ const { error } = await sb.from("reminders").select("flag,private,owner").limit(1); V2 = !error;
+    if (V2){ const r = await sb.from("reminders").select("flag_other").limit(1); V3 = !r.error; } }
+  me = nameForEmail(email); fillWho(me);
+  $("#tabs").hidden = !V2; $("#flagField").hidden = !V3; $("#flagFilter").hidden = !V3; $("#v2Banner").hidden = V3;
+  $("#fFlag").required = V3;
   if (!V2) scope = "team";
   legend.addTo(map);
   try { await store.load(); store.subscribe(); }
