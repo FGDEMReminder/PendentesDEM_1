@@ -35,7 +35,7 @@ h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0}
 .chip.over{background:var(--danger-soft);border-color:transparent;color:var(--danger)}
 .chip.today{background:var(--warn-soft);border-color:transparent;color:var(--warn)}
 .banner{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:.88rem}
-form.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;grid-template-columns:1fr 1fr}
+form.card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:8px;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.85fr)}
 .full{grid-column:1/-1}
 label{display:flex;flex-direction:column;gap:4px;font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;min-width:0}
 input,textarea,select{font:inherit;font-size:.93rem;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:7px 9px;width:100%;min-width:0;text-transform:none;letter-spacing:0}
@@ -86,7 +86,26 @@ button.tag:hover{color:var(--fg)}
 .actions button{padding:3px 8px;font-size:.8rem;font-weight:500}
 .empty{background:var(--surface);border:1px dashed var(--line);border-radius:12px;padding:20px;text-align:center;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:.88rem;z-index:2000}
-.login{max-width:380px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px}
+.login{max-width:380px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+/* Login page background photo (only while the login box is showing). */
+body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),rgba(12,20,36,.55)),url("fundo-anacom.png") center/cover no-repeat fixed;padding:1px 16px}
+/* Team / private tabs */
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--line)}
+.tabs button{background:transparent;color:var(--muted);border-radius:8px 8px 0 0;border:1px solid transparent;border-bottom:0;margin-bottom:-1px;padding:7px 14px;font-weight:500}
+.tabs button[aria-pressed="true"]{background:var(--surface);border-color:var(--line);color:var(--fg);font-weight:600}
+.tabs .n{font-family:var(--mono);font-size:.74rem;color:var(--muted);margin-left:4px}
+.privnote{font-size:.84rem;color:var(--muted)}
+/* Long notes: show a few lines, click to read everything in a map popup */
+.notes{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.notes.long{cursor:pointer}
+.notes.long:hover{color:var(--fg)}
+.more{display:none;background:none;border:0;padding:0;color:var(--accent);font-size:.8rem;font-weight:500;cursor:pointer}
+.notes.long + .more{display:inline}
+.tag.flag{background:var(--surface);color:var(--fg)}
+.tag.flag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:5px}
+.pnotes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;margin:6px 0;padding-top:6px;border-top:1px solid #dde2ea}
+.legend{background:#fff;color:#1b2330;padding:7px 10px;border-radius:8px;font:12px/1.6 var(--body);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 .leaflet-popup-content{font-family:var(--body)}
 .leaflet-popup-content b{display:block;margin-bottom:2px}
 .pin-count{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
@@ -120,6 +139,12 @@ button.tag:hover{color:var(--fg)}
       </div>
       <div class="counts" id="counts"></div>
     </header>
+    <div class="tabs" id="tabs" hidden>
+      <button type="button" data-scope="team" aria-pressed="true">Equipa<span class="n" id="nTeam"></span></button>
+      <button type="button" data-scope="mine" aria-pressed="false">🔒 Os meus privados<span class="n" id="nMine"></span></button>
+    </div>
+    <div class="privnote" id="privNote" hidden>Só você vê estes lembretes. O resto da equipa não tem acesso a eles.</div>
+    <div class="banner" id="v2Banner" hidden>Os lembretes privados e os tipos (Spectrum, RED, ITED) ainda não estão ativos: falta atualizar a base de dados no Supabase. Tudo o resto funciona normalmente.</div>
     <div class="banner" id="demoBanner" hidden>Modo de demonstração: os itens ficam guardados só neste navegador. Preencha o <code>config.js</code> para partilhar a lista com a equipa.</div>
 
     <form class="card" id="addForm" autocomplete="off">
@@ -131,6 +156,9 @@ button.tag:hover{color:var(--fg)}
       </label>
       <label>Prazo (opcional)
         <input id="fDue" type="date">
+      </label>
+      <label id="flagField">Tipo (opcional)
+        <select id="fFlag"><option value="">—</option><option>Spectrum</option><option>RED</option><option>ITED</option></select>
       </label>
       <label class="full">Local (opcional)
         <span class="place">
@@ -159,6 +187,7 @@ button.tag:hover{color:var(--fg)}
         <button type="button" data-view="all" aria-pressed="false">Todos</button>
       </div>
       <select id="whoFilter" aria-label="Filtrar por pessoa"></select>
+      <select id="flagFilter" aria-label="Filtrar por tipo"><option value="">Todos os tipos</option><option>Spectrum</option><option>RED</option><option>ITED</option><option value="__none">Sem tipo</option></select>
       <input type="search" id="q" placeholder="Pesquisar" aria-label="Pesquisar">
     </div>
     <div class="pin-count" id="pinCount"></div>
@@ -219,12 +248,32 @@ function fmtDue(s){
 const map = L.map("map",{zoomControl:true}).setView(CFG.mapCenter || [39.5,-8.0], CFG.mapZoom || 7);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
 const pinLayer = L.layerGroup().addTo(map);
-let draftPin = null, fitted = false;
-const pinColor = i => { const s=dueState(i); return i.done ? "#8a94a3" : s==="over" ? "#c23b2e" : s==="today" ? "#d08a00" : "#2f5bd3"; };
+let draftPin = null, fitted = false, markers = new Map();
+// Flag colours avoid red, which always means "late".
+const FLAGS = { Spectrum:"#8340c8", RED:"#2e8b3e", ITED:"#0b93b5" };
+const pinColor = i => { const s=dueState(i); return i.done ? "#8a94a3" : s==="over" ? "#c23b2e" : (i.flag && FLAGS[i.flag]) ? FLAGS[i.flag] : s==="today" ? "#d08a00" : "#2f5bd3"; };
+// V2 = the database has the new columns (flag, private, owner). Until then the new features stay hidden.
+let V2 = DEMO;
+const legend = L.control({position:"bottomleft"});
+legend.onAdd = () => { const d=L.DomUtil.create("div","legend");
+  const row=(c,t)=>`<div><i style="background:${c}"></i>${t}</div>`;
+  d.innerHTML = row("#c23b2e","Atrasado") + (V2 ? Object.entries(FLAGS).map(([k,c])=>row(c,k)).join("") : "") + row("#d08a00","Para hoje") + row("#2f5bd3", V2?"Sem tipo":"Pendente") + row("#8a94a3","Feito");
+  return d; };
+function popupHtml(i){
+  return `<b>${esc(i.title)}</b>${i.flag?`<span class="tag flag" style="--f:${FLAGS[i.flag]||"#999"}">${esc(i.flag)}</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(i.who)+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
+}
+// Show a reminder's full text in a popup on the map (on its pin if it has one, otherwise in the middle of the map).
+function openOnMap(i){
+  if (window.matchMedia("(max-width:860px)").matches) $("#map").scrollIntoView({behavior:"smooth"});
+  const m = markers.get(i.id);
+  if (m){ map.setView(m.getLatLng(), Math.max(map.getZoom(), 15)); m.openPopup(); }
+  else L.popup({maxWidth:380,minWidth:260}).setLatLng(map.getCenter()).setContent(popupHtml(i)).openOn(map);
+}
 
 /* ---------- UI state ---------- */
-let view="open", who="", q="", editingId=null, confirmDel=null, draft={place:"",lat:null,lng:null}, picking=false;
-try { view = localStorage.getItem("pendentes-view") || "open"; } catch(e){}
+let view="open", who="", flagF="", scope="team", q="", editingId=null, confirmDel=null, draft={place:"",lat:null,lng:null}, picking=false;
+try { view = localStorage.getItem("pendentes-view") || "open"; scope = localStorage.getItem("pendentes-scope")==="mine" ? "mine" : "team"; } catch(e){}
+const inScope = i => scope==="mine" ? !!i.private : !i.private;
 
 function setDraftPlace(place, lat, lng){
   draft = {place, lat, lng};
@@ -263,7 +312,7 @@ map.on("click", e => {
 
 function resetForm(){
   editingId=null; $("#addForm").reset(); setDraftPlace("",null,null);
-  $("#saveBtn").textContent="Adicionar"; $("#cancelEdit").hidden=true;
+  $("#saveBtn").textContent = scope==="mine" ? "Adicionar aos privados" : "Adicionar"; $("#cancelEdit").hidden=true;
 }
 $("#cancelEdit").onclick = () => { resetForm(); render(); };
 $("#addForm").addEventListener("submit", async ev => {
@@ -271,14 +320,16 @@ $("#addForm").addEventListener("submit", async ev => {
   const d = { title:$("#fTitle").value.trim(), who:$("#fWho").value.trim(), due:$("#fDue").value||null, notes:$("#fNotes").value.trim(),
               place:$("#fPlace").value.trim() || draft.place || "", lat:draft.lat, lng:draft.lng };
   if (!d.title) return;
+  if (V2) d.flag = $("#fFlag").value || null;
+  const extra = (V2 && scope==="mine") ? {private:true} : {};
   $("#saveBtn").disabled = true;
-  const ok = editingId ? await save(()=>store.update(editingId,d),"Guardado") : await save(()=>store.add({...d, done:false}),"Adicionado");
+  const ok = editingId ? await save(()=>store.update(editingId,d),"Guardado") : await save(()=>store.add({...d, ...extra, done:false}), scope==="mine"?"Adicionado aos seus privados":"Adicionado");
   $("#saveBtn").disabled = false;
   if (ok){ resetForm(); $("#fTitle").focus(); }
 });
 function startEdit(i){
   editingId=i.id; confirmDel=null;
-  $("#fTitle").value=i.title||""; $("#fWho").value=i.who||""; $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||"";
+  $("#fTitle").value=i.title||""; $("#fWho").value=i.who||""; $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||""; $("#fFlag").value=i.flag||"";
   setDraftPlace(i.place||"", i.lat, i.lng);
   $("#saveBtn").textContent="Guardar alterações"; $("#cancelEdit").hidden=false;
   $("#addForm").scrollIntoView({behavior:"smooth",block:"start"}); $("#fTitle").focus();
@@ -287,24 +338,37 @@ function startEdit(i){
 
 document.querySelector(".seg").onclick = e => { const b=e.target.closest("button"); if(!b) return; view=b.dataset.view; try{localStorage.setItem("pendentes-view",view);}catch(_){} render(); };
 $("#whoFilter").onchange = e => { who=e.target.value; render(); };
+$("#flagFilter").onchange = e => { flagF=e.target.value; render(); };
+$("#tabs").onclick = e => { const b=e.target.closest("button[data-scope]"); if(!b || b.dataset.scope===scope) return;
+  scope=b.dataset.scope; try{localStorage.setItem("pendentes-scope",scope);}catch(_){}
+  who=""; confirmDel=null; map.closePopup(); if (editingId) resetForm(); render(); };
 $("#q").oninput = e => { q=e.target.value.trim().toLowerCase(); render(); };
 
 function visible(){
   return items.filter(i=>{
+    if (!inScope(i)) return false;
     if (view==="open" && i.done) return false;
     if (view==="done" && !i.done) return false;
     if (view==="over" && dueState(i)!=="over") return false;
     if (who==="__none" && (i.who||"").trim()) return false;
     if (who && who!=="__none" && (i.who||"").trim()!==who) return false;
-    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""}`.toLowerCase().includes(q)) return false;
+    if (flagF==="__none" && i.flag) return false;
+    if (flagF && flagF!=="__none" && i.flag!==flagF) return false;
+    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""} ${i.flag||""}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
 
 function render(){
-  const open=items.filter(i=>!i.done), over=open.filter(i=>dueState(i)==="over"), tod=open.filter(i=>dueState(i)==="today");
+  const all=items.filter(inScope);
+  const nOpen = f => items.filter(i=>f(i) && !i.done).length;
+  $("#nTeam").textContent = nOpen(i=>!i.private); $("#nMine").textContent = nOpen(i=>!!i.private);
+  document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.scope===scope));
+  $("#privNote").hidden = !(V2 && scope==="mine");
+  $("#saveBtn").textContent = editingId ? "Guardar alterações" : scope==="mine" ? "Adicionar aos privados" : "Adicionar";
+  const open=all.filter(i=>!i.done), over=open.filter(i=>dueState(i)==="over"), tod=open.filter(i=>dueState(i)==="today");
   $("#counts").innerHTML = `<span class="chip">${open.length} ${open.length===1?"pendente":"pendentes"}</span>`+(over.length?`<span class="chip over">${over.length} ${over.length===1?"atrasado":"atrasados"}</span>`:"")+(tod.length?`<span class="chip today">${tod.length} para hoje</span>`:"");
-  const people=[...new Set(items.map(i=>(i.who||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const people=[...new Set(all.map(i=>(i.who||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
   $("#people").innerHTML = people.map(p=>`<option value="${esc(p)}">`).join("");
   $("#whoFilter").innerHTML = `<option value="">Todos</option>`+people.map(p=>`<option ${p===who?"selected":""}>${esc(p)}</option>`).join("")+`<option value="__none" ${who==="__none"?"selected":""}>Sem responsável</option>`;
   document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.view===view));
@@ -318,15 +382,18 @@ function render(){
     html+=`<section class="group ${k}"><h2>${label} <span class="n">${g.length}</span></h2><ul>${g.map(itemHtml).join("")}</ul></section>`;
   }
   $("#list").innerHTML = html ? `<div style="display:flex;flex-direction:column;gap:14px">${html}</div>`
-    : `<div class="empty">${items.length ? "Nada aqui com estes filtros." : "Ainda não há lembretes. Adicione o primeiro acima e indique um local para ver o pin no mapa."}</div>`;
+    : `<div class="empty">${all.length ? "Nada aqui com estes filtros." : scope==="mine" ? "Ainda não tem lembretes privados. Os que adicionar aqui só são visíveis para si." : "Ainda não há lembretes. Adicione o primeiro acima e indique um local para ver o pin no mapa."}</div>`;
+  // Mark notes that are cut off, so they can be opened in full.
+  document.querySelectorAll("#list .notes").forEach(n=>n.classList.toggle("long", n.scrollHeight > n.clientHeight + 2));
 
   // pins
-  pinLayer.clearLayers();
+  pinLayer.clearLayers(); markers.clear();
   const pinned = list.filter(i=>i.lat!=null && i.lng!=null);
   $("#pinCount").textContent = list.length ? `${pinned.length} de ${list.length} no mapa` : "";
   pinned.forEach(i=>{
-    const m = L.circleMarker([i.lat,i.lng],{radius:9,color:"#fff",weight:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
-    m.bindPopup(`<b>${esc(i.title)}</b>${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(i.who)+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`);
+    const todayRing = dueState(i)==="today" && i.flag && FLAGS[i.flag];
+    const m = L.circleMarker([i.lat,i.lng],{radius:9,color:todayRing?"#d08a00":"#fff",weight:todayRing?3:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
+    m.bindPopup(popupHtml(i),{maxWidth:380,minWidth:260}); markers.set(i.id, m);
     m.on("click",()=>{ document.querySelectorAll("li.hl").forEach(x=>x.classList.remove("hl")); const li=document.getElementById("it-"+i.id); if(li){ li.classList.add("hl"); li.scrollIntoView({behavior:"smooth",block:"center"}); } });
   });
   if (!fitted && pinned.length){ fitted=true; map.fitBounds(L.latLngBounds(pinned.map(i=>[i.lat,i.lng])).pad(.3),{maxZoom:15}); }
@@ -340,8 +407,8 @@ function itemHtml(i){
   return `<li class="item ${i.done?"done":""} ${ds==="over"?"is-over":ds==="today"?"is-today":""} ${editingId===i.id?"hl":""}" id="it-${i.id}">
     <input type="checkbox" class="check" data-act="toggle" data-id="${i.id}" ${i.done?"checked":""} aria-label="Marcar como feito">
     <div style="min-width:0"><div class="t">${esc(i.title)}</div>
-      ${i.notes?`<div class="notes">${esc(i.notes)}</div>`:""}
-      <div class="meta">${i.who?`<span class="tag who">${esc(i.who)}</span>`:""}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
+      ${i.notes?`<div class="notes" data-act="notes" data-id="${i.id}" title="Clique para ver a nota completa no mapa">${esc(i.notes)}</div><button class="more" data-act="notes" data-id="${i.id}">Ver nota completa</button>`:""}
+      <div class="meta">${i.flag?`<span class="tag flag" style="--f:${FLAGS[i.flag]||"#999"}">${esc(i.flag)}</span>`:""}${i.who?`<span class="tag who">${esc(i.who)}</span>`:""}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
       <div class="actions">${del}</div>
     </div></li>`;
 }
@@ -354,7 +421,8 @@ $("#list").addEventListener("click", async e=>{
   else if (act==="askdel"){ confirmDel=id; render(); }
   else if (act==="nodel"){ confirmDel=null; render(); }
   else if (act==="del"){ confirmDel=null; if (editingId===it.id) resetForm(); await save(()=>store.remove(it.id),"Eliminado"); }
-  else if (act==="fly"){ map.setView([it.lat,it.lng],17); pinLayer.eachLayer(m=>{ const p=m.getLatLng(); if(p.lat===it.lat&&p.lng===it.lng) m.openPopup(); }); }
+  else if (act==="fly"){ map.setView([it.lat,it.lng],17); const m=markers.get(it.id); if (m) m.openPopup(); }
+  else if (act==="notes"){ if (el.classList.contains("notes") && !el.classList.contains("long")) return; openOnMap(it); }
 });
 setInterval(render, 5*60*1000);
 
@@ -364,6 +432,10 @@ async function showApp(email){
   $("#loginBox").hidden=true; $("#app").hidden=false; map.invalidateSize();
   $("#whoAmI").innerHTML = email ? `Sessão iniciada como ${esc(email)} <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
   const lo=$("#logout"); if (lo) lo.onclick = async()=>{ await sb.auth.signOut(); location.reload(); };
+  if (!DEMO){ const { error } = await sb.from("reminders").select("flag,private,owner").limit(1); V2 = !error; }
+  $("#tabs").hidden = !V2; $("#flagField").hidden = !V2; $("#flagFilter").hidden = !V2; $("#v2Banner").hidden = V2;
+  if (!V2) scope = "team";
+  legend.addTo(map);
   try { await store.load(); store.subscribe(); }
   catch(e){ $("#list").innerHTML = `<div class="empty">Não foi possível carregar a lista. O seu email pode ainda não estar na lista da equipa. Peça a quem configurou o site para o adicionar.</div>`; }
 }
@@ -398,7 +470,7 @@ async function showApp(email){
   $("#signupBtn").onclick = async ()=>{
     if (!$("#loginForm").reportValidity()) return;
     const { data, error } = await sb.auth.signUp(creds());
-    if (error) return msg("Não foi possível criar a conta: "+error.message);
+    if (error) return msg(/database error/i.test(error.message) ? "Não foi possível criar a conta: este email não está na lista da equipa. Peça a quem gere o site para o adicionar (no Supabase, tabela team_members)." : "Não foi possível criar a conta: "+error.message);
     if (!data.session) msg("Conta criada. Confirme-a no seu email e depois entre.");
   };
 })();
