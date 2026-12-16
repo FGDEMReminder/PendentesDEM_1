@@ -707,6 +707,7 @@ function renderModal(){
   const ds = dueState(i);
   box.innerHTML = `<h2>${esc(i.title)}</h2>
     <div class="meta" style="margin:0">${flagTag(i)}${i.private?`<span class="tag">🔒 Privado</span>`:whoList(i.who).map(n=>`<span class="tag who">${esc(n)}</span>`).join("")}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${i.done?`<span class="tag">✓ Feito</span>`:""}${i.place?`<span class="tag">📍 ${esc(i.place)}</span>`:""}</div>
+    <div class="by" style="color:var(--muted);font-size:.85rem">${i.created_by?`Criado por <b>${esc(nameForEmail(i.created_by)||i.created_by)}</b>`:"Criado"}${i.created_at?` em ${esc(new Date(i.created_at).toLocaleString("pt-PT",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}))}`:""}</div>
     ${i.notes?`<div class="mnotes">${esc(i.notes)}</div>`:""}
     <div class="mact">
       <label class="ghost" style="flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-transform:none;letter-spacing:0;font-size:.88rem;color:var(--fg);cursor:pointer"><input type="checkbox" class="check" data-act="toggle" data-id="${i.id}" ${i.done?"checked":""} style="margin:0">Feito</label>
