@@ -200,7 +200,8 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
     <div class="banner" id="v2Banner" hidden>Algumas novidades (tipos e lembretes privados) ainda não estão ativas: falta atualizar a base de dados no Supabase. Tudo o resto funciona normalmente.</div>
     <div class="banner" id="demoBanner" hidden>Modo de demonstração: os itens ficam guardados só neste navegador. Preencha o <code>config.js</code> para partilhar a lista com a equipa.</div>
 
-    <form class="card" id="addForm" autocomplete="off">
+    <button type="button" class="primary" id="newBtn" style="align-self:flex-start;padding:9px 18px">＋ Novo</button>
+    <form class="card" id="addForm" autocomplete="off" hidden>
       <label class="full">O que é preciso fazer
         <input id="fTitle" required maxlength="200" placeholder="ex.: Verificar o portão avariado no armazém">
       </label>
@@ -235,7 +236,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
         <textarea id="fNotes" rows="1" maxlength="2000" placeholder="Links, contexto, próximo passo…"></textarea>
       </label>
       <div class="full" style="display:flex;gap:6px;justify-content:flex-end">
-        <button type="button" class="ghost" id="cancelEdit" hidden>Cancelar</button>
+        <button type="button" class="ghost" id="cancelEdit">Cancelar</button>
         <button class="primary" type="submit" id="saveBtn">Adicionar</button>
       </div>
     </form>
@@ -384,7 +385,8 @@ function nameForEmail(email){
   const fixed = (CFG.teamNames||{})[plain(email)]; if (fixed) return fixed;
   const local = plain(email.split("@")[0]);
   return TEAM.find(n => { const [f,...r]=plain(n).split(" "), l=r[r.length-1];
-    return (local.includes(f) && local.includes(l)) || local===f[0]+l || local===f+l[0] || local===f+"."+l[0] || local===f[0]+"."+l; }) || "";
+    return (local.includes(f) && local.includes(l)) || local===f[0]+l || local===f+l[0] || local===f+"."+l[0] || local===f[0]+"."+l; })
+    || (m => m.length===1 ? m[0] : "")(TEAM.filter(n => local.split(/[^a-z]+/).includes(plain(n).split(" ").pop())));
 }
 let me = "";
 // "Quem" can hold several people. They are saved together in one text, separated by commas: "Duarte Pita, Nelson Melim".
@@ -510,8 +512,11 @@ map.on("click", e => {
 
 function resetForm(){
   editingId=null; $("#addForm").reset(); setDraftPlace("",null,null); fillWho(me); $("#fSaved").value=""; syncSavedButtons(); $("#otherField").hidden=true; $("#fOther").required=false;
-  $("#saveBtn").textContent = scope==="mine" ? "Adicionar aos privados" : "Adicionar"; $("#cancelEdit").hidden=true;
+  $("#saveBtn").textContent = scope==="mine" ? "Adicionar aos privados" : "Adicionar"; showForm(false);
 }
+// The form stays closed until "Novo" (or Editar) opens it.
+function showForm(on){ $("#addForm").hidden = !on; $("#newBtn").hidden = on; }
+$("#newBtn").onclick = () => { showForm(true); $("#fTitle").focus(); };
 $("#cancelEdit").onclick = () => { resetForm(); render(); };
 $("#addForm").addEventListener("submit", async ev => {
   ev.preventDefault();
@@ -532,7 +537,7 @@ function startEdit(i){
   editingId=i.id; confirmDel=null; $("#whoField").hidden = !!i.private; $("#fSaved").value="";
   $("#fTitle").value=i.title||""; fillWho(i.who||""); $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||""; $("#fFlag").value=i.flag||""; $("#fOther").value=i.flag_other||""; $("#fFlag").onchange();
   setDraftPlace(i.place||"", i.lat, i.lng);
-  $("#saveBtn").textContent="Guardar alterações"; $("#cancelEdit").hidden=false;
+  $("#saveBtn").textContent="Guardar alterações"; showForm(true);
   $("#addForm").scrollIntoView({behavior:"smooth",block:"start"}); $("#fTitle").focus();
   render();
 }
@@ -574,7 +579,7 @@ function render(){
   $("#counts").innerHTML = `<span class="chip">${open.length} ${open.length===1?"pendente":"pendentes"}</span>`+(over.length?`<span class="chip over">${over.length} ${over.length===1?"atrasado":"atrasados"}</span>`:"")+(tod.length?`<span class="chip today">${tod.length} para hoje</span>`:"");
   const people=[...new Set(all.flatMap(i=>whoList(i.who)))].sort((a,b)=>a.localeCompare(b));
   $("#people").innerHTML = people.map(p=>`<option value="${esc(p)}">`).join("");
-  $("#whoFilter").innerHTML = `<option value="">Todos</option>`+people.map(p=>`<option ${p===who?"selected":""}>${esc(p)}</option>`).join("")+`<option value="__none" ${who==="__none"?"selected":""}>Sem responsável</option>`;
+  $("#whoFilter").innerHTML = `<option value="">Todas as pessoas</option>`+TEAM.map(p=>`<option ${p===who?"selected":""}>${esc(p)}</option>`).join("")+`<option value="__none" ${who==="__none"?"selected":""}>Sem responsável</option>`;
   document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.view===view));
 
   const keep = {}; document.querySelectorAll("#list .updform").forEach(f=>{ keep[f.dataset.id] = {day:f.day.value, text:f.text.value, focus:document.activeElement===f.text}; });
@@ -725,7 +730,7 @@ setInterval(render, 5*60*1000);
 onChange = () => { render(); renderModal(); if ($("#savedRow") && !$("#savedRow").hidden) fillSaved(); };
 async function showApp(email){
   $("#loginBox").hidden=true; $("#app").hidden=false; map.invalidateSize();
-  $("#whoAmI").innerHTML = email ? `Sessão iniciada como ${esc(email)} <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
+  $("#whoAmI").innerHTML = email ? `Sessão iniciada como <b>${esc(nameForEmail(email)||email)}</b> <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
   const lo=$("#logout"); if (lo) lo.onclick = async()=>{ await sb.auth.signOut(); location.reload(); };
   if (!DEMO){ const { error } = await sb.from("reminders").select("flag,private,owner").limit(1); V2 = !error;
     if (V2){ const r = await sb.from("reminders").select("flag_other").limit(1); V3 = !r.error; }
