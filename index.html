@@ -139,6 +139,28 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 .viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
 .viewer img{max-width:100%;max-height:100%;border-radius:6px}
 @media (max-width:520px){ .updform{grid-template-columns:1fr} }
+/* Several tasks on the same spot: one pin with a number, and a list in its popup */
+.stack-pin{width:28px;height:28px;border-radius:50%;background:#1f3a8a;border:3px solid #fff;color:#fff;font:700 13px/22px var(--body);text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.45)}
+.stack-pin.late{background:#b71c1c;border-color:#3d0000;box-shadow:0 0 0 2px #fff,0 1px 5px rgba(0,0,0,.45)}
+.plist{display:flex;flex-direction:column;gap:4px;max-height:300px;overflow:auto;margin-top:6px}
+.plist button{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:start;text-align:left;background:#f3f5f8;border:1px solid #dde2ea;color:#1b2330;font-weight:500;font-size:.86rem;padding:6px 8px;border-radius:7px}
+.plist button:hover{border-color:#2f5bd3;background:#e6ecfb}
+.plist .dot{width:10px;height:10px;border-radius:50%;margin-top:4px;box-sizing:border-box;border:2px solid var(--b,var(--f));background:var(--f);box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.plist small{display:block;color:#5f6b7c;font-weight:400}
+.plist small.late{color:#c23b2e;font-weight:600}
+.pbtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.pbtns button{padding:4px 10px;font-size:.82rem;font-weight:600;background:#2f5bd3;color:#fff;border-radius:7px}
+.pbtns button.sec{background:transparent;color:#5f6b7c;border:1px solid #dde2ea}
+/* Large window for one task */
+.modal{position:fixed;inset:0;background:rgba(10,16,28,.55);z-index:2500;display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto}
+.mbox{position:relative;background:var(--surface);color:var(--fg);border-radius:14px;width:min(760px,100%);padding:22px 22px 20px;box-shadow:0 20px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;gap:12px}
+.mbox h2{font-family:var(--display);font-size:1.45rem;margin:0 32px 0 0;overflow-wrap:anywhere}
+.mbox .mclose{position:absolute;top:12px;right:12px;padding:2px 10px;font-size:1.2rem;line-height:1.4}
+.mbox .mnotes{white-space:pre-wrap;overflow-wrap:anywhere;font-size:.95rem;line-height:1.55;background:var(--bg);border-radius:9px;padding:10px 12px}
+.mbox .ph img{width:120px;height:120px}
+.mbox .upbtn{width:120px;height:120px}
+.mbox .mact{display:flex;gap:6px;flex-wrap:wrap}
+.mbox .mact a{align-self:center;font-size:.88rem}
 [hidden]{display:none!important}
 @media (max-width:860px){
   .app{grid-template-columns:1fr;grid-template-rows:42vh auto;height:auto}
@@ -238,6 +260,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
     <div class="pickhint" id="pickHint" hidden>Clique no mapa para colocar o pin · Esc para cancelar</div>
   </div>
 </div>
+<div class="modal" id="taskModal" hidden><div class="mbox" role="dialog" aria-modal="true"><button type="button" class="ghost mclose" id="mClose" aria-label="Fechar">×</button><div id="mBody" style="display:flex;flex-direction:column;gap:12px"></div></div></div>
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -313,7 +336,7 @@ function shrink(file){
 }
 const photoUrls = new Map();
 async function fillPhotoUrls(){
-  const imgs=[...document.querySelectorAll("#list img[data-path]")];
+  const imgs=[...document.querySelectorAll("#list img[data-path], #mBody img[data-path]")];
   const need=[...new Set(imgs.map(i=>i.dataset.path).filter(p=>!photoUrls.has(p)))];
   if (need.length){ try { const m = await extra.urls(need); for (const [k,v] of Object.entries(m)) photoUrls.set(k,v); setTimeout(()=>need.forEach(p=>photoUrls.delete(p)), 50*60*1000); } catch(e){ console.error(e); } }
   imgs.forEach(i=>{ const u=photoUrls.get(i.dataset.path); if (u && i.src!==u) i.src=u; });
@@ -385,13 +408,41 @@ legend.onAdd = () => { const d=L.DomUtil.create("div","legend");
 function popupHtml(i){
   return `<b>${esc(i.title)}</b>${i.flag?flagTag(i)+"<br>":""}${dueState(i)==="over"?`<span class="tag over">Atrasado</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(whoList(i.who).join(", "))+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${lastUpd(i.id)?`<div class="pnotes"><b>Última atualização (${esc(fmtDay(lastUpd(i.id).day))})</b>${esc(lastUpd(i.id).text)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
 }
+// Tasks on exactly the same spot share one pin. Its popup lists them all; pick one to see it, or expand it into a large window.
+const spotKey = i => (+i.lat).toFixed(5)+","+(+i.lng).toFixed(5);
+const spotGroups = new Map();   // spot -> tasks there (in the current filters)
+const detailPopup = (i, many) => popupHtml(i) + `<div class="pbtns"><button type="button" data-expand="${i.id}">⤢ Expandir</button>${many?`<button type="button" class="sec" data-back="${i.id}">← Todas neste local (${many})</button>`:""}</div>`;
+function listPopup(g){
+  const late = g.filter(i=>dueState(i)==="over").length;
+  return `<b>${g.length} tarefas neste local</b>${g[0].place?esc(g[0].place):""}${late?` · <span style="color:#c23b2e;font-weight:600">${late} atrasada${late>1?"s":""}</span>`:""}
+    <div class="plist">${g.map(i=>{ const ds=dueState(i);
+      return `<button type="button" data-pick="${i.id}"><span class="dot" style="${i.flag?flagStyle(i.flag):"--f:#2f5bd3"}"></span><span>${esc(i.title)}
+        <small class="${ds==="over"?"late":""}">${[i.flag?flagLabel(i):"", whoList(i.who).join(", "), i.due?fmtDue(i.due):"", i.done?"Feito":""].filter(Boolean).map(esc).join(" · ")}</small></span></button>`; }).join("")}</div>`;
+}
+function highlight(id){ document.querySelectorAll("li.hl").forEach(x=>x.classList.remove("hl")); const li=document.getElementById("it-"+id); if(li){ li.classList.add("hl"); li.scrollIntoView({behavior:"smooth",block:"center"}); } }
+function showInPopup(i){
+  const m = markers.get(i.id); if (!m) return false;
+  const g = spotGroups.get(spotKey(i)) || [i];
+  m.setPopupContent(detailPopup(i, g.length>1 ? g.length : 0));
+  if (!m.isPopupOpen()) m.openPopup();
+  return true;
+}
 // Show a reminder's full text in a popup on the map (on its pin if it has one, otherwise in the middle of the map).
 function openOnMap(i){
   if (window.matchMedia("(max-width:860px)").matches) $("#map").scrollIntoView({behavior:"smooth"});
   const m = markers.get(i.id);
-  if (m){ map.setView(m.getLatLng(), Math.max(map.getZoom(), 15)); m.openPopup(); }
-  else L.popup({maxWidth:380,minWidth:260}).setLatLng(map.getCenter()).setContent(popupHtml(i)).openOn(map);
+  if (m){ map.setView(m.getLatLng(), Math.max(map.getZoom(), 15)); showInPopup(i); }
+  else L.popup({maxWidth:380,minWidth:260}).setLatLng(map.getCenter()).setContent(detailPopup(i,0)).openOn(map);
 }
+// Clicks inside map popups: pick a task from the list, go back to the list, or expand.
+$("#map").addEventListener("click", e => {
+  const b = e.target.closest("[data-pick],[data-back],[data-expand]"); if (!b) return;
+  L.DomEvent.stop(e);
+  const id = b.dataset.pick || b.dataset.back || b.dataset.expand, it = items.find(x=>String(x.id)===id); if (!it) return;
+  if (b.dataset.pick){ showInPopup(it); highlight(it.id); }
+  else if (b.dataset.back){ const m=markers.get(it.id), g=spotGroups.get(spotKey(it)); if (m && g) m.setPopupContent(listPopup(g)); }
+  else openModal(it.id);
+});
 
 /* ---------- UI state ---------- */
 let view="open", who="", flagF="", scope="team", q="", editingId=null, confirmDel=null, draft={place:"",lat:null,lng:null}, picking=false;
@@ -546,14 +597,27 @@ function render(){
   pinLayer.clearLayers(); markers.clear();
   const pinned = list.filter(i=>i.lat!=null && i.lng!=null);
   $("#pinCount").textContent = list.length ? `${pinned.length} de ${list.length} no mapa` : "";
-  pinned.forEach(i=>{
-    const st = dueState(i), F = !i.done && i.flag && FLAGS[i.flag], todayRing = st==="today" && F;
-    const m = st==="over"
-      ? L.marker([i.lat,i.lng],{icon:L.divIcon({className:"",html:'<div class="late-pin">!</div>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]}),zIndexOffset:1000,title:"Atrasado"}).addTo(pinLayer)
-      : L.circleMarker([i.lat,i.lng],{radius:9,color:todayRing?"#d08a00":(F&&F.b)?F.b:"#fff",weight:todayRing||(F&&F.b)?3:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
-    m.bindPopup(popupHtml(i),{maxWidth:380,minWidth:260}); markers.set(i.id, m);
-    m.on("click",()=>{ document.querySelectorAll("li.hl").forEach(x=>x.classList.remove("hl")); const li=document.getElementById("it-"+i.id); if(li){ li.classList.add("hl"); li.scrollIntoView({behavior:"smooth",block:"center"}); } });
-  });
+  spotGroups.clear();
+  pinned.forEach(i=>{ const k=spotKey(i); if (!spotGroups.has(k)) spotGroups.set(k,[]); spotGroups.get(k).push(i); });
+  for (const g of spotGroups.values()){
+    g.sort((a,b)=> (a.done-b.done) || String(a.due||"9999").localeCompare(String(b.due||"9999")) || String(a.created_at).localeCompare(String(b.created_at)));
+    const i = g[0];
+    let m;
+    if (g.length > 1){
+      const late = g.some(x=>dueState(x)==="over");
+      m = L.marker([i.lat,i.lng],{icon:L.divIcon({className:"",html:`<div class="stack-pin ${late?"late":""}">${g.length}</div>`,iconSize:[28,28],iconAnchor:[14,14],popupAnchor:[0,-13]}),zIndexOffset:late?1100:900,title:g.length+" tarefas neste local"}).addTo(pinLayer);
+      m.bindPopup(listPopup(g),{maxWidth:380,minWidth:280});
+      m.on("click",()=>m.setPopupContent(listPopup(g)));
+    } else {
+      const st = dueState(i), F = !i.done && i.flag && FLAGS[i.flag], todayRing = st==="today" && F;
+      m = st==="over"
+        ? L.marker([i.lat,i.lng],{icon:L.divIcon({className:"",html:'<div class="late-pin">!</div>',iconSize:[26,26],iconAnchor:[13,13],popupAnchor:[0,-12]}),zIndexOffset:1000,title:"Atrasado"}).addTo(pinLayer)
+        : L.circleMarker([i.lat,i.lng],{radius:9,color:todayRing?"#d08a00":(F&&F.b)?F.b:"#fff",weight:todayRing||(F&&F.b)?3:2,fillColor:pinColor(i),fillOpacity:1}).addTo(pinLayer);
+      m.bindPopup(detailPopup(i,0),{maxWidth:380,minWidth:260});
+      m.on("click",()=>highlight(i.id));
+    }
+    g.forEach(x=>markers.set(x.id, m));
+  }
   if (!fitted && pinned.length){ fitted=true; map.fitBounds(L.latLngBounds(pinned.map(i=>[i.lat,i.lng])).pad(.3),{maxZoom:15}); }
 }
 
@@ -567,7 +631,7 @@ function itemHtml(i){
     <div style="min-width:0"><div class="t">${esc(i.title)}</div>
       ${i.notes?`<div class="notes" data-act="notes" data-id="${i.id}" title="Clique para ver a nota completa no mapa">${esc(i.notes)}</div><button class="more" data-act="notes" data-id="${i.id}">Ver nota completa</button>`:""}
       <div class="meta">${flagTag(i)}${i.private?"":whoList(i.who).map(n=>`<span class="tag who">${esc(n)}</span>`).join("")}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
-      <div class="actions">${del}${V4?`<button class="ghost" data-act="hist" data-id="${i.id}" aria-expanded="${openHist.has(i.id)}">🕒 Histórico${updsOf(i.id).length?" ("+updsOf(i.id).length+")":""} · 📷${photosOf(i.id).length?" "+photosOf(i.id).length:""}</button>`:""}</div>
+      <div class="actions">${del}<button class="ghost" data-act="expand" data-id="${i.id}" title="Abrir em grande">⤢ Abrir</button>${V4?`<button class="ghost" data-act="hist" data-id="${i.id}" aria-expanded="${openHist.has(i.id)}">🕒 Histórico${updsOf(i.id).length?" ("+updsOf(i.id).length+")":""} · 📷${photosOf(i.id).length?" "+photosOf(i.id).length:""}</button>`:""}</div>
       ${V4 && openHist.has(i.id) ? histHtml(i) : ""}
     </div></li>`;
 }
@@ -590,15 +654,16 @@ function histHtml(i){
     </div>
   </div>`;
 }
-$("#list").addEventListener("submit", async e=>{
-  const f=e.target.closest(".updform"); if (!f) return; e.preventDefault();
+function listen(ev, fn){ $("#list").addEventListener(ev, fn); $("#mBody").addEventListener(ev, fn); }
+listen("submit", async e=>{
+  const f=e.target.closest(".updform"); if (!f) return; e.preventDefault(); const box=e.currentTarget;
   const text=f.text.value.trim(); if (!text) return;
   const b=f.querySelector("button"); b.disabled=true;
   const author = me || (sb ? ((await sb.auth.getUser()).data.user||{}).email : "") || "";
   const ok = await save(()=>extra.add("updates",{reminder_id:f.dataset.id, day:f.day.value||todayStr(), text, author}), "Atualização registada");
-  b.disabled=false; if (ok){ const nf=document.querySelector(`#list .updform[data-id="${f.dataset.id}"]`); if (nf){ nf.text.value=""; nf.day.value=todayStr(); } }
+  b.disabled=false; if (ok){ const nf=box.querySelector(`.updform[data-id="${f.dataset.id}"]`); if (nf){ nf.text.value=""; nf.day.value=todayStr(); } }
 });
-$("#list").addEventListener("change", async e=>{
+listen("change", async e=>{
   const inp=e.target.closest("input[data-upload]"); if (!inp || !inp.files.length) return;
   const rid=inp.dataset.upload, files=[...inp.files]; inp.value="";
   toast(files.length>1 ? `A enviar ${files.length} fotos…` : "A enviar a foto…");
@@ -609,7 +674,7 @@ $("#list").addEventListener("change", async e=>{
   }
   if (n) toast(n===1 ? "Foto anexada" : n+" fotos anexadas");
 });
-$("#list").addEventListener("click", async e=>{
+listen("click", async e=>{
   const el=e.target.closest("[data-act]"); if(!el) return;
   const id=el.dataset.id, act=el.dataset.act, it=items.find(x=>String(x.id)===id);
   if (["toggle","edit","askdel","del","fly","notes"].includes(act) && !it) return;
@@ -622,13 +687,41 @@ $("#list").addEventListener("click", async e=>{
   else if (act==="delupd"){ if (el.dataset.sure){ await save(()=>extra.remove("updates",id),"Atualização apagada"); } else { el.dataset.sure="1"; el.textContent="Apagar?"; } }
   else if (act==="delphoto"){ if (el.dataset.sure){ const p=photos.find(x=>x.id===id); await save(async()=>{ await extra.remove("photos",id); if (p) await extra.removeFiles([p.path]); },"Foto apagada"); } else { el.dataset.sure="1"; el.textContent="Apagar?"; } }
   else if (act==="zoom"){ if (!el.src) return; const v=document.createElement("div"); v.className="viewer"; v.innerHTML=`<img src="${esc(el.src)}" alt="Foto">`; v.onclick=()=>v.remove(); document.body.appendChild(v); }
-  else if (act==="fly"){ map.setView([it.lat,it.lng],17); const m=markers.get(it.id); if (m) m.openPopup(); }
+  else if (act==="fly"){ map.setView([it.lat,it.lng],17); showInPopup(it); }
+  else if (act==="expand"){ openModal(it.id); }
   else if (act==="notes"){ if (el.classList.contains("notes") && !el.classList.contains("long")) return; openOnMap(it); }
 });
+/* ---------- large window for one task ---------- */
+let modalId = null;
+function openModal(id){ modalId = id; map.closePopup(); $("#taskModal").hidden = false; renderModal(); $("#mClose").focus(); }
+function closeModal(){ modalId = null; $("#taskModal").hidden = true; $("#mBody").innerHTML = ""; }
+$("#mClose").onclick = closeModal;
+$("#taskModal").addEventListener("click", e => { if (e.target.id === "taskModal") closeModal(); });
+document.addEventListener("keydown", e => { if (e.key==="Escape" && modalId && !document.querySelector(".viewer")) closeModal(); });
+// Edit and delete happen in the main list, so the window closes for them.
+$("#mBody").addEventListener("click", e => { const b=e.target.closest("[data-act]"); if (b && ["edit","fly"].includes(b.dataset.act)) closeModal(); }, true);
+function renderModal(){
+  if (!modalId) return;
+  const i = items.find(x=>String(x.id)===modalId); if (!i){ closeModal(); return; }
+  const box=$("#mBody"), f=box.querySelector(".updform"), keep = f ? {day:f.day.value, text:f.text.value, focus:document.activeElement===f.text} : null;
+  const ds = dueState(i);
+  box.innerHTML = `<h2>${esc(i.title)}</h2>
+    <div class="meta" style="margin:0">${flagTag(i)}${i.private?`<span class="tag">🔒 Privado</span>`:whoList(i.who).map(n=>`<span class="tag who">${esc(n)}</span>`).join("")}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${i.done?`<span class="tag">✓ Feito</span>`:""}${i.place?`<span class="tag">📍 ${esc(i.place)}</span>`:""}</div>
+    ${i.notes?`<div class="mnotes">${esc(i.notes)}</div>`:""}
+    <div class="mact">
+      <label class="ghost" style="flex-direction:row;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:5px 10px;text-transform:none;letter-spacing:0;font-size:.88rem;color:var(--fg);cursor:pointer"><input type="checkbox" class="check" data-act="toggle" data-id="${i.id}" ${i.done?"checked":""} style="margin:0">Feito</label>
+      <button class="ghost" data-act="edit" data-id="${i.id}">Editar</button>
+      ${i.lat!=null?`<button class="ghost" data-act="fly" data-id="${i.id}">Ver no mapa</button><a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}
+    </div>
+    ${V4 ? histHtml(i) : ""}`;
+  const nf = box.querySelector(".updform");
+  if (keep && nf){ nf.day.value=keep.day; nf.text.value=keep.text; if (keep.focus) nf.text.focus(); }
+  fillPhotoUrls();
+}
 setInterval(render, 5*60*1000);
 
 /* ---------- start ---------- */
-onChange = () => { render(); if ($("#savedRow") && !$("#savedRow").hidden) fillSaved(); };
+onChange = () => { render(); renderModal(); if ($("#savedRow") && !$("#savedRow").hidden) fillSaved(); };
 async function showApp(email){
   $("#loginBox").hidden=true; $("#app").hidden=false; map.invalidateSize();
   $("#whoAmI").innerHTML = email ? `Sessão iniciada como ${esc(email)} <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
