@@ -102,7 +102,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 .more{display:none;background:none;border:0;padding:0;color:var(--accent);font-size:.8rem;font-weight:500;cursor:pointer}
 .notes.long + .more{display:inline}
 .tag.flag{background:var(--surface);color:var(--fg)}
-.tag.flag::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--f);margin-right:5px;box-sizing:border-box;border:2px solid var(--b,var(--f))}
+.tag.flag::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--f);margin-right:5px;box-sizing:border-box;border:2px solid var(--b,var(--f));box-shadow:0 0 0 1px rgba(0,0,0,.25);vertical-align:-1px}
 /* Late pins: bigger red circle with "!", so they never look like the red ITED pins. */
 .late-pin{width:26px;height:26px;border-radius:50%;background:#b71c1c;border:3px solid #3d0000;color:#fff;font:700 15px/20px var(--body);text-align:center;box-shadow:0 0 0 2px #fff,0 1px 4px rgba(0,0,0,.4)}
 .legend .late{display:inline-block;width:14px;height:14px;border-radius:50%;background:#b71c1c;border:2px solid #3d0000;color:#fff;font:700 9px/10px var(--body);text-align:center;margin-right:4px;vertical-align:-2px}
@@ -112,6 +112,33 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 .leaflet-popup-content{font-family:var(--body)}
 .leaflet-popup-content b{display:block;margin-bottom:2px}
 .pin-count{font-family:var(--mono);font-size:.75rem;color:var(--muted)}
+/* People checkboxes in "Quem" */
+.whobox{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 9px;background:var(--bg);border:1px solid var(--line);border-radius:8px}
+.whobox label{flex-direction:row;align-items:center;gap:6px;font-size:.9rem;text-transform:none;letter-spacing:0;font-weight:500;color:var(--fg);cursor:pointer}
+.whobox input{width:auto;margin:0}
+/* Saved spots */
+.saved{display:flex;gap:6px;flex-wrap:wrap;margin-top:2px}
+.saved select{flex:1;min-width:160px}
+.saved button{padding:5px 10px;font-size:.8rem;font-weight:500}
+/* History (dated updates) and photos inside a reminder */
+.hist{margin-top:8px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.hist h3{margin:0;font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.upd{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;font-size:.88rem;align-items:start}
+.upd .d{font-family:var(--mono);font-size:.74rem;color:var(--accent);white-space:nowrap;padding-top:2px}
+.upd .tx{white-space:pre-wrap;overflow-wrap:anywhere}
+.upd .by{color:var(--muted);font-size:.78rem}
+.upd button,.ph button{padding:0 6px;font-size:.8rem;line-height:1.4;font-weight:500}
+.updform{display:grid;grid-template-columns:140px minmax(0,1fr) auto;gap:6px}
+.updform textarea{min-height:36px}
+.photos{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}
+.ph{position:relative}
+.ph img{width:86px;height:86px;object-fit:cover;border-radius:7px;border:1px solid var(--line);display:block;cursor:zoom-in;background:var(--line)}
+.ph button{position:absolute;top:3px;right:3px;background:rgba(0,0,0,.6);color:#fff;border:0}
+.upbtn{display:inline-flex;align-items:center;justify-content:center;width:86px;height:86px;border:1px dashed var(--line);border-radius:7px;cursor:pointer;font-size:.78rem;text-align:center;color:var(--muted);text-transform:none;letter-spacing:0;font-weight:500;background:var(--surface)}
+.upbtn:hover{color:var(--fg);border-color:var(--muted)}
+.viewer{position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:3000;display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out}
+.viewer img{max-width:100%;max-height:100%;border-radius:6px}
+@media (max-width:520px){ .updform{grid-template-columns:1fr} }
 [hidden]{display:none!important}
 @media (max-width:860px){
   .app{grid-template-columns:1fr;grid-template-rows:42vh auto;height:auto}
@@ -147,6 +174,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
       <button type="button" data-scope="mine" aria-pressed="false">🔒 Os meus privados<span class="n" id="nMine"></span></button>
     </div>
     <div class="privnote" id="privNote" hidden>Só você vê estes lembretes. O resto da equipa não tem acesso a eles.</div>
+    <div class="banner" id="v4Banner" hidden>Novidades ainda por ativar (histórico de atualizações, fotos, locais guardados e os tipos Gestão de Edifício / Gestão de Equipamentos): falta correr o ficheiro <b>novidades-dezembro.sql</b> no Supabase. Tudo o resto funciona normalmente.</div>
     <div class="banner" id="v2Banner" hidden>Algumas novidades (tipos e lembretes privados) ainda não estão ativas: falta atualizar a base de dados no Supabase. Tudo o resto funciona normalmente.</div>
     <div class="banner" id="demoBanner" hidden>Modo de demonstração: os itens ficam guardados só neste navegador. Preencha o <code>config.js</code> para partilhar a lista com a equipa.</div>
 
@@ -154,13 +182,14 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
       <label class="full">O que é preciso fazer
         <input id="fTitle" required maxlength="200" placeholder="ex.: Verificar o portão avariado no armazém">
       </label>
-      <label>Quem
-        <select id="fWho" required></select>
-      </label>
+      <div class="full" id="whoField" style="display:flex;flex-direction:column;gap:4px">
+        <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600">Quem (pode escolher várias pessoas)</span>
+        <div class="whobox" id="fWho"></div>
+      </div>
       <label>Prazo (opcional)
         <input id="fDue" type="date">
       </label>
-      <label id="flagField">Tipo
+      <label id="flagField" style="grid-column:span 2">Tipo
         <select id="fFlag"></select>
       </label>
       <label class="full" id="otherField" hidden>Qual é o tipo?
@@ -171,6 +200,11 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
           <input id="fPlace" maxlength="200" placeholder="Pesquisar morada ou local">
           <button type="button" class="ghost" id="searchBtn">Pesquisar</button>
           <button type="button" class="ghost" id="pickBtn" title="Clique num ponto do mapa">Escolher no mapa</button>
+        </span>
+        <span class="saved" id="savedRow" hidden>
+          <select id="fSaved" aria-label="Locais guardados"></select>
+          <button type="button" class="ghost" id="saveSpotBtn" hidden>⭐ Guardar este local</button>
+          <button type="button" class="ghost" id="delSpotBtn" hidden>Remover dos guardados</button>
         </span>
         <span class="results" id="results"></span>
         <span class="placeinfo" id="placeInfo"></span>
@@ -234,6 +268,56 @@ const store = DEMO ? {
   async remove(id){ const { error } = await sb.from("reminders").delete().eq("id",id); if (error) throw error; await this.load(); },
   subscribe(){ sb.channel("reminders").on("postgres_changes",{event:"*",schema:"public",table:"reminders"},()=>this.load()).subscribe(); }
 };
+/* Saved spots, dated updates and photos (need novidades-dezembro.sql in Supabase; in demo mode they stay in this browser). */
+let places = [], updates = [], photos = [];
+const TBL = { places:"places", updates:"reminder_updates", photos:"reminder_photos" };
+const extra = DEMO ? {
+  key:"pendentes-demo-extra",
+  read(){ try{ return Object.assign({places:[],updates:[],photos:[]}, JSON.parse(localStorage.getItem(this.key)||"{}")); }catch(e){ return {places:[],updates:[],photos:[]}; } },
+  async load(){ const x=this.read(); places=x.places; updates=x.updates; photos=x.photos; },
+  async add(t,row){ const x=this.read(); x[t].push({...row,id:crypto.randomUUID(),created_at:new Date().toISOString()}); try{ localStorage.setItem(this.key, JSON.stringify(x)); }catch(e){ throw new Error("sem espaço no navegador"); } await this.load(); onChange(); },
+  async remove(t,id){ const x=this.read(); x[t]=x[t].filter(r=>r.id!==id); localStorage.setItem(this.key, JSON.stringify(x)); await this.load(); onChange(); },
+  async upload(rid, blob){ return await new Promise(res=>{ const f=new FileReader(); f.onload=()=>res(f.result); f.readAsDataURL(blob); }); },
+  async urls(paths){ return Object.fromEntries(paths.map(p=>[p,p])); },
+  async removeFiles(){},
+  subscribe(){}
+} : {
+  async load(){
+    const [a,b,c] = await Promise.all(Object.values(TBL).map(t=>sb.from(t).select("*")));
+    if (a.error||b.error||c.error) throw (a.error||b.error||c.error);
+    places=a.data; updates=b.data; photos=c.data;
+  },
+  async add(t,row){ const { error } = await sb.from(TBL[t]).insert(row); if (error) throw error; await this.load(); onChange(); },
+  async remove(t,id){ const { error } = await sb.from(TBL[t]).delete().eq("id",id); if (error) throw error; await this.load(); onChange(); },
+  async upload(rid, blob){ const path = `${rid}/${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+    const { error } = await sb.storage.from("fotos").upload(path, blob, {contentType: blob.type || "image/jpeg"}); if (error) throw error; return path; },
+  async urls(paths){ const { data, error } = await sb.storage.from("fotos").createSignedUrls(paths, 3600); if (error) throw error;
+    return Object.fromEntries(data.filter(d=>d.signedUrl).map(d=>[d.path, d.signedUrl])); },
+  async removeFiles(paths){ if (paths.length) await sb.storage.from("fotos").remove(paths); },
+  subscribe(){ for (const t of Object.values(TBL)) sb.channel("x-"+t).on("postgres_changes",{event:"*",schema:"public",table:t},async()=>{ await this.load().catch(()=>{}); onChange(); }).subscribe(); }
+};
+const updsOf = id => updates.filter(u=>u.reminder_id===id).sort((a,b)=>String(b.day).localeCompare(String(a.day)) || String(b.created_at).localeCompare(String(a.created_at)));
+const lastUpd = id => V4 ? updsOf(id)[0] : null;
+const photosOf = id => photos.filter(p=>p.reminder_id===id).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+const fmtDay = s => new Date(s+"T00:00:00").toLocaleDateString("pt-PT",{weekday:"short",day:"numeric",month:"short",year:"numeric"});
+// Photos are made smaller (max 1600 px) before uploading, so they load fast and the free storage lasts.
+function shrink(file){
+  return new Promise(res=>{
+    const img=new Image(), u=URL.createObjectURL(file);
+    img.onload=()=>{ const k=Math.min(1, 1600/Math.max(img.width,img.height)); const c=document.createElement("canvas");
+      c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      URL.revokeObjectURL(u); c.toBlob(b=>res(b||file),"image/jpeg",.82); };
+    img.onerror=()=>{ URL.revokeObjectURL(u); res(file); };
+    img.src=u;
+  });
+}
+const photoUrls = new Map();
+async function fillPhotoUrls(){
+  const imgs=[...document.querySelectorAll("#list img[data-path]")];
+  const need=[...new Set(imgs.map(i=>i.dataset.path).filter(p=>!photoUrls.has(p)))];
+  if (need.length){ try { const m = await extra.urls(need); for (const [k,v] of Object.entries(m)) photoUrls.set(k,v); setTimeout(()=>need.forEach(p=>photoUrls.delete(p)), 50*60*1000); } catch(e){ console.error(e); } }
+  imgs.forEach(i=>{ const u=photoUrls.get(i.dataset.path); if (u && i.src!==u) i.src=u; });
+}
 async function save(fn, ok){
   try { await fn(); if (ok) toast(ok); return true; }
   catch(e){ console.error(e); toast("Não foi possível guardar: " + (e.message || "verifique a ligação")); return false; }
@@ -256,13 +340,18 @@ L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribu
 const pinLayer = L.layerGroup().addTo(map);
 let draftPin = null, fitted = false, markers = new Map();
 // Types: fill colour and (optional) border colour. Late reminders use their own pin (big red with "!").
-const FLAGS = { Espectro:{c:"#8340c8"}, RED:{c:"#f2c200"}, ITED:{c:"#e53935"}, Postal:{c:"#ffffff",b:"#d32f2f"}, IAs:{c:"#4fc3f7"}, Outro:{c:"#4a5260"} };
+const FLAGS = { Espectro:{c:"#8340c8"}, RED:{c:"#f2c200"}, ITED:{c:"#2e9e44",b:"#ffffff"}, Postal:{c:"#ffffff",b:"#d32f2f"}, IAs:{c:"#4fc3f7"},
+  "Gestão de Edifício":{c:"#8d5524",v4:true}, "Gestão de Equipamentos":{c:"#ef6c00",v4:true}, Outro:{c:"#4a5260"} };
+// Types the database accepts right now (the two "Gestão" types need novidades-dezembro.sql).
+const flagKeys = () => Object.keys(FLAGS).filter(k => V4 || !FLAGS[k].v4);
 const flagStyle = f => FLAGS[f] ? `--f:${FLAGS[f].c};--b:${FLAGS[f].b||FLAGS[f].c}` : "--f:#999";
 const flagLabel = i => i.flag==="Outro" && i.flag_other ? "Outro: "+i.flag_other : i.flag;
 const flagTag = i => i.flag ? `<span class="tag flag" style="${flagStyle(i.flag)}">${esc(flagLabel(i))}</span>` : "";
 const pinColor = i => { const s=dueState(i); return i.done ? "#8a94a3" : (i.flag && FLAGS[i.flag]) ? FLAGS[i.flag].c : s==="today" ? "#d08a00" : "#2f5bd3"; };
-$("#fFlag").innerHTML = `<option value="">Escolher…</option>` + Object.keys(FLAGS).map(k=>`<option value="${k}">${k==="Outro"?"Outro (escrever)":k}</option>`).join("");
-$("#flagFilter").innerHTML = `<option value="">Todos os tipos</option>` + Object.keys(FLAGS).map(k=>`<option>${k}</option>`).join("") + `<option value="__none">Sem tipo</option>`;
+function fillFlagOptions(){
+  $("#fFlag").innerHTML = `<option value="">Escolher…</option>` + flagKeys().map(k=>`<option value="${k}">${k==="Outro"?"Outro (escrever)":k}</option>`).join("");
+  $("#flagFilter").innerHTML = `<option value="">Todos os tipos</option>` + flagKeys().map(k=>`<option>${k}</option>`).join("") + `<option value="__none">Sem tipo</option>`;
+}
 $("#fFlag").onchange = () => { const o = $("#fFlag").value==="Outro"; $("#otherField").hidden = !o; $("#fOther").required = o; if (o) $("#fOther").focus(); };
 // The 4 people. Each signed-in email is matched to its name (config.js teamNames can set it explicitly).
 const TEAM = ["Francisco Graterol","Duarte Pita","Ricardo Henriques","Nelson Melim"];
@@ -275,23 +364,26 @@ function nameForEmail(email){
     return (local.includes(f) && local.includes(l)) || local===f[0]+l || local===f+l[0] || local===f+"."+l[0] || local===f[0]+"."+l; }) || "";
 }
 let me = "";
+// "Quem" can hold several people. They are saved together in one text, separated by commas: "Duarte Pita, Nelson Melim".
+const whoList = w => String(w||"").split(",").map(x=>x.trim()).filter(Boolean);
 function fillWho(value){
-  const extra = value && !TEAM.includes(value) ? [value] : [];
-  $("#fWho").innerHTML = `<option value="">Escolher…</option>` + [...TEAM,...extra].map(n=>`<option>${esc(n)}</option>`).join("");
-  $("#fWho").value = value || "";
+  const chosen = whoList(value), names = [...TEAM, ...chosen.filter(n=>!TEAM.includes(n))];
+  $("#fWho").innerHTML = names.map(n=>`<label><input type="checkbox" value="${esc(n)}" ${chosen.includes(n)?"checked":""}>${esc(n)}</label>`).join("");
 }
+const readWho = () => [...document.querySelectorAll("#fWho input:checked")].map(x=>x.value).join(", ");
 fillWho("");
 // V2 = the database has the new columns (flag, private, owner); V3 = it also has the new types (flag_other).
 // Until the database is updated, the matching features stay hidden and everything else works as before.
-let V2 = DEMO, V3 = DEMO;
+let V2 = DEMO, V3 = DEMO, V4 = DEMO;
+fillFlagOptions();
 const legend = L.control({position:"bottomleft"});
 legend.onAdd = () => { const d=L.DomUtil.create("div","legend");
   const row=(c,t)=>`<div><i style="background:${c}"></i>${t}</div>`;
   const row2=(f,t)=>`<div><i style="background:${FLAGS[f].c};--b:${FLAGS[f].b||"#fff"}"></i>${t}</div>`;
-  d.innerHTML = `<div><span class="late">!</span>Atrasado</div>` + (V3 ? Object.keys(FLAGS).map(k=>row2(k,k)).join("") : "") + row("#d08a00","Para hoje") + row("#2f5bd3", V3?"Sem tipo":"Pendente") + row("#8a94a3","Feito");
+  d.innerHTML = `<div><span class="late">!</span>Atrasado</div>` + (V3 ? flagKeys().map(k=>row2(k,k)).join("") : "") + row("#d08a00","Para hoje") + row("#2f5bd3", V3?"Sem tipo":"Pendente") + row("#8a94a3","Feito");
   return d; };
 function popupHtml(i){
-  return `<b>${esc(i.title)}</b>${i.flag?flagTag(i)+"<br>":""}${dueState(i)==="over"?`<span class="tag over">Atrasado</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(i.who)+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
+  return `<b>${esc(i.title)}</b>${i.flag?flagTag(i)+"<br>":""}${dueState(i)==="over"?`<span class="tag over">Atrasado</span><br>`:""}${i.place?esc(i.place)+"<br>":""}${i.who?"Quem: "+esc(whoList(i.who).join(", "))+"<br>":""}${i.due?"Prazo: "+esc(fmtDue(i.due))+"<br>":""}${i.notes?`<div class="pnotes">${esc(i.notes)}</div>`:""}${lastUpd(i.id)?`<div class="pnotes"><b>Última atualização (${esc(fmtDay(lastUpd(i.id).day))})</b>${esc(lastUpd(i.id).text)}</div>`:""}${i.lat!=null?`<a href="https://www.google.com/maps/dir/?api=1&destination=${i.lat},${i.lng}" target="_blank" rel="noopener">Direções</a>`:""}`;
 }
 // Show a reminder's full text in a popup on the map (on its pin if it has one, otherwise in the middle of the map).
 function openOnMap(i){
@@ -314,7 +406,31 @@ function setDraftPlace(place, lat, lng){
     draftPin = L.circleMarker([lat,lng],{radius:10,color:"#2f5bd3",weight:3,fillOpacity:.15,dashArray:"4 3"}).addTo(map);
     $("#placeInfo").innerHTML = `Pin definido${place?": "+esc(place):""} <button type="button" class="ghost" id="clearPlace">Remover pin</button>`;
   } else $("#placeInfo").innerHTML = "";
+  if (typeof syncSavedButtons==="function" && $("#savedRow")) try{ syncSavedButtons(); }catch(_){}
 }
+function fillSaved(){
+  const cur=$("#fSaved").value;
+  $("#fSaved").innerHTML = `<option value="">⭐ Locais guardados (${places.length})…</option>` + [...places].sort((a,b)=>a.name.localeCompare(b.name,"pt")).map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("");
+  if (places.some(p=>p.id===cur)) $("#fSaved").value=cur;
+  syncSavedButtons();
+}
+function syncSavedButtons(){
+  const sel = places.find(p=>p.id===$("#fSaved").value);
+  const same = draft.lat!=null && places.some(p=>Math.abs(p.lat-draft.lat)<1e-5 && Math.abs(p.lng-draft.lng)<1e-5);
+  $("#saveSpotBtn").hidden = !(V4 && draft.lat!=null && !same);
+  $("#delSpotBtn").hidden = !sel; $("#delSpotBtn").textContent = "Remover dos guardados"; delete $("#delSpotBtn").dataset.sure;
+}
+$("#fSaved").onchange = () => { const p = places.find(x=>x.id===$("#fSaved").value); if (p){ $("#fPlace").value=p.name; setDraftPlace(p.name,p.lat,p.lng); map.setView([p.lat,p.lng],16); } syncSavedButtons(); };
+$("#saveSpotBtn").onclick = async () => {
+  const name = $("#fPlace").value.trim() || draft.place;
+  if (!name){ toast("Escreva o nome do local no campo Local (ex.: ANACOM S. Gonçalo) e carregue outra vez."); $("#fPlace").focus(); return; }
+  if (await save(()=>extra.add("places",{name, lat:draft.lat, lng:draft.lng}), "Local guardado: "+name)){ fillSaved(); }
+};
+$("#delSpotBtn").onclick = async () => {
+  const b=$("#delSpotBtn"); if (!b.dataset.sure){ b.dataset.sure="1"; b.textContent="Confirmar remoção"; return; }
+  const id=$("#fSaved").value; $("#fSaved").value="";
+  if (await save(()=>extra.remove("places",id), "Local removido dos guardados")) fillSaved();
+};
 $("#placeInfo").addEventListener("click", e => { if (e.target.id==="clearPlace") { setDraftPlace("",null,null); $("#fPlace").value=""; } });
 
 async function searchPlace(){
@@ -334,7 +450,7 @@ $("#searchBtn").onclick = searchPlace;
 $("#fPlace").addEventListener("keydown", e => { if (e.key==="Enter"){ e.preventDefault(); searchPlace(); } });
 function setPicking(on){ picking=on; document.body.classList.toggle("picking",on); $("#pickHint").hidden=!on; }
 $("#pickBtn").onclick = () => setPicking(!picking);
-document.addEventListener("keydown", e => { if (e.key==="Escape" && picking) setPicking(false); });
+document.addEventListener("keydown", e => { if (e.key==="Escape"){ if (picking) setPicking(false); document.querySelectorAll(".viewer").forEach(v=>v.remove()); } });
 map.on("click", e => {
   if (!picking) return;
   setPicking(false);
@@ -342,15 +458,17 @@ map.on("click", e => {
 });
 
 function resetForm(){
-  editingId=null; $("#addForm").reset(); setDraftPlace("",null,null); fillWho(me); $("#otherField").hidden=true; $("#fOther").required=false;
+  editingId=null; $("#addForm").reset(); setDraftPlace("",null,null); fillWho(me); $("#fSaved").value=""; syncSavedButtons(); $("#otherField").hidden=true; $("#fOther").required=false;
   $("#saveBtn").textContent = scope==="mine" ? "Adicionar aos privados" : "Adicionar"; $("#cancelEdit").hidden=true;
 }
 $("#cancelEdit").onclick = () => { resetForm(); render(); };
 $("#addForm").addEventListener("submit", async ev => {
   ev.preventDefault();
-  const d = { title:$("#fTitle").value.trim(), who:$("#fWho").value, due:$("#fDue").value||null, notes:$("#fNotes").value.trim(),
+  const isPriv = editingId ? !!(items.find(x=>x.id===editingId)||{}).private : (V2 && scope==="mine");
+  const d = { title:$("#fTitle").value.trim(), who: isPriv ? "" : readWho(), due:$("#fDue").value||null, notes:$("#fNotes").value.trim(),
               place:$("#fPlace").value.trim() || draft.place || "", lat:draft.lat, lng:draft.lng };
   if (!d.title) return;
+  if (!isPriv && !d.who){ toast("Escolha pelo menos uma pessoa em Quem."); return; }
   if (V3){ d.flag = $("#fFlag").value || null; d.flag_other = d.flag==="Outro" ? $("#fOther").value.trim() : null;
     if (!d.flag || (d.flag==="Outro" && !d.flag_other)) { toast("Escolha o tipo."); return; } }
   const extra = (V2 && scope==="mine") ? {private:true} : {};
@@ -360,7 +478,7 @@ $("#addForm").addEventListener("submit", async ev => {
   if (ok){ resetForm(); $("#fTitle").focus(); }
 });
 function startEdit(i){
-  editingId=i.id; confirmDel=null;
+  editingId=i.id; confirmDel=null; $("#whoField").hidden = !!i.private; $("#fSaved").value="";
   $("#fTitle").value=i.title||""; fillWho(i.who||""); $("#fDue").value=i.due||""; $("#fNotes").value=i.notes||""; $("#fPlace").value=i.place||""; $("#fFlag").value=i.flag||""; $("#fOther").value=i.flag_other||""; $("#fFlag").onchange();
   setDraftPlace(i.place||"", i.lat, i.lng);
   $("#saveBtn").textContent="Guardar alterações"; $("#cancelEdit").hidden=false;
@@ -382,11 +500,11 @@ function visible(){
     if (view==="open" && i.done) return false;
     if (view==="done" && !i.done) return false;
     if (view==="over" && dueState(i)!=="over") return false;
-    if (who==="__none" && (i.who||"").trim()) return false;
-    if (who && who!=="__none" && (i.who||"").trim()!==who) return false;
+    if (scope!=="mine" && who==="__none" && whoList(i.who).length) return false;
+    if (scope!=="mine" && who && who!=="__none" && !whoList(i.who).includes(who)) return false;
     if (flagF==="__none" && i.flag) return false;
     if (flagF && flagF!=="__none" && i.flag!==flagF) return false;
-    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""} ${i.flag||""} ${i.flag_other||""}`.toLowerCase().includes(q)) return false;
+    if (q && !`${i.title} ${i.notes||""} ${i.who||""} ${i.place||""} ${i.flag||""} ${i.flag_other||""} ${updsOf(i.id).map(u=>u.text).join(" ")}`.toLowerCase().includes(q)) return false;
     return true;
   });
 }
@@ -397,14 +515,18 @@ function render(){
   $("#nTeam").textContent = nOpen(i=>!i.private); $("#nMine").textContent = nOpen(i=>!!i.private);
   document.querySelectorAll("#tabs button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.scope===scope));
   $("#privNote").hidden = !(V2 && scope==="mine");
+  const editPriv = editingId && (items.find(x=>x.id===editingId)||{}).private;
+  $("#whoField").hidden = editingId ? !!editPriv : (V2 && scope==="mine");
+  $("#whoFilter").hidden = V2 && scope==="mine";
   $("#saveBtn").textContent = editingId ? "Guardar alterações" : scope==="mine" ? "Adicionar aos privados" : "Adicionar";
   const open=all.filter(i=>!i.done), over=open.filter(i=>dueState(i)==="over"), tod=open.filter(i=>dueState(i)==="today");
   $("#counts").innerHTML = `<span class="chip">${open.length} ${open.length===1?"pendente":"pendentes"}</span>`+(over.length?`<span class="chip over">${over.length} ${over.length===1?"atrasado":"atrasados"}</span>`:"")+(tod.length?`<span class="chip today">${tod.length} para hoje</span>`:"");
-  const people=[...new Set(all.map(i=>(i.who||"").trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+  const people=[...new Set(all.flatMap(i=>whoList(i.who)))].sort((a,b)=>a.localeCompare(b));
   $("#people").innerHTML = people.map(p=>`<option value="${esc(p)}">`).join("");
   $("#whoFilter").innerHTML = `<option value="">Todos</option>`+people.map(p=>`<option ${p===who?"selected":""}>${esc(p)}</option>`).join("")+`<option value="__none" ${who==="__none"?"selected":""}>Sem responsável</option>`;
   document.querySelectorAll(".seg button").forEach(b=>b.setAttribute("aria-pressed", b.dataset.view===view));
 
+  const keep = {}; document.querySelectorAll("#list .updform").forEach(f=>{ keep[f.dataset.id] = {day:f.day.value, text:f.text.value, focus:document.activeElement===f.text}; });
   const list = visible();
   const groups=[["over","Atrasados",i=>dueState(i)==="over"],["today","Para hoje",i=>dueState(i)==="today"],["later","Próximos",i=>dueState(i)==="later"],["nodate","Sem prazo",i=>!i.done&&!i.due],["done","Feitos",i=>i.done]];
   let html="";
@@ -417,6 +539,8 @@ function render(){
     : `<div class="empty">${all.length ? "Nada aqui com estes filtros." : scope==="mine" ? "Ainda não tem lembretes privados. Os que adicionar aqui só são visíveis para si." : "Ainda não há lembretes. Adicione o primeiro acima e indique um local para ver o pin no mapa."}</div>`;
   // Mark notes that are cut off, so they can be opened in full.
   document.querySelectorAll("#list .notes").forEach(n=>n.classList.toggle("long", n.scrollHeight > n.clientHeight + 2));
+  for (const [id,k] of Object.entries(keep)){ const f=document.querySelector(`#list .updform[data-id="${id}"]`); if (f){ f.day.value=k.day; f.text.value=k.text; if (k.focus) f.text.focus(); } }
+  fillPhotoUrls();
 
   // pins
   pinLayer.clearLayers(); markers.clear();
@@ -442,37 +566,83 @@ function itemHtml(i){
     <input type="checkbox" class="check" data-act="toggle" data-id="${i.id}" ${i.done?"checked":""} aria-label="Marcar como feito">
     <div style="min-width:0"><div class="t">${esc(i.title)}</div>
       ${i.notes?`<div class="notes" data-act="notes" data-id="${i.id}" title="Clique para ver a nota completa no mapa">${esc(i.notes)}</div><button class="more" data-act="notes" data-id="${i.id}">Ver nota completa</button>`:""}
-      <div class="meta">${flagTag(i)}${i.who?`<span class="tag who">${esc(i.who)}</span>`:""}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
-      <div class="actions">${del}</div>
+      <div class="meta">${flagTag(i)}${i.private?"":whoList(i.who).map(n=>`<span class="tag who">${esc(n)}</span>`).join("")}${i.due?`<span class="tag ${ds==="over"?"over":ds==="today"?"today":""}">${esc(fmtDue(i.due))}</span>`:""}${placeTag}</div>
+      <div class="actions">${del}${V4?`<button class="ghost" data-act="hist" data-id="${i.id}" aria-expanded="${openHist.has(i.id)}">🕒 Histórico${updsOf(i.id).length?" ("+updsOf(i.id).length+")":""} · 📷${photosOf(i.id).length?" "+photosOf(i.id).length:""}</button>`:""}</div>
+      ${V4 && openHist.has(i.id) ? histHtml(i) : ""}
     </div></li>`;
 }
 
+const openHist = new Set();
+function histHtml(i){
+  const ups = updsOf(i.id), ps = photosOf(i.id);
+  return `<div class="hist">
+    <h3>Atualizações</h3>
+    ${ups.length ? ups.map(u=>`<div class="upd"><span class="d">${esc(fmtDay(u.day))}</span><div><div class="tx">${esc(u.text)}</div>${u.author?`<div class="by">${esc(u.author)}</div>`:""}</div><button class="ghost" data-act="delupd" data-id="${u.id}" title="Apagar esta atualização">×</button></div>`).join("") : `<div class="by" style="color:var(--muted);font-size:.84rem">Ainda sem atualizações. Registe abaixo o que foi feito e em que dia.</div>`}
+    <form class="updform" data-id="${i.id}">
+      <input type="date" name="day" value="${todayStr()}" required aria-label="Dia">
+      <textarea name="text" rows="1" maxlength="2000" required placeholder="O que foi feito / ponto de situação…" aria-label="Atualização"></textarea>
+      <button class="primary" type="submit">Registar</button>
+    </form>
+    <h3>Fotos</h3>
+    <div class="photos">
+      ${ps.map(p=>`<div class="ph"><img data-path="${esc(p.path)}" alt="Foto" data-act="zoom"><button data-act="delphoto" data-id="${p.id}" title="Apagar foto">×</button></div>`).join("")}
+      <label class="upbtn">📷 Anexar fotos<input type="file" accept="image/*" multiple hidden data-upload="${i.id}"></label>
+    </div>
+  </div>`;
+}
+$("#list").addEventListener("submit", async e=>{
+  const f=e.target.closest(".updform"); if (!f) return; e.preventDefault();
+  const text=f.text.value.trim(); if (!text) return;
+  const b=f.querySelector("button"); b.disabled=true;
+  const author = me || (sb ? ((await sb.auth.getUser()).data.user||{}).email : "") || "";
+  const ok = await save(()=>extra.add("updates",{reminder_id:f.dataset.id, day:f.day.value||todayStr(), text, author}), "Atualização registada");
+  b.disabled=false; if (ok){ const nf=document.querySelector(`#list .updform[data-id="${f.dataset.id}"]`); if (nf){ nf.text.value=""; nf.day.value=todayStr(); } }
+});
+$("#list").addEventListener("change", async e=>{
+  const inp=e.target.closest("input[data-upload]"); if (!inp || !inp.files.length) return;
+  const rid=inp.dataset.upload, files=[...inp.files]; inp.value="";
+  toast(files.length>1 ? `A enviar ${files.length} fotos…` : "A enviar a foto…");
+  let n=0;
+  for (const f of files){
+    const ok = await save(async()=>{ const blob=await shrink(f); const path=await extra.upload(rid, blob); await extra.add("photos",{reminder_id:rid, path}); });
+    if (ok) n++;
+  }
+  if (n) toast(n===1 ? "Foto anexada" : n+" fotos anexadas");
+});
 $("#list").addEventListener("click", async e=>{
   const el=e.target.closest("[data-act]"); if(!el) return;
   const id=el.dataset.id, act=el.dataset.act, it=items.find(x=>String(x.id)===id);
+  if (["toggle","edit","askdel","del","fly","notes"].includes(act) && !it) return;
   if (act==="toggle") await save(()=>store.update(it.id,{done:el.checked, done_at:el.checked?new Date().toISOString():null}), el.checked?"Marcado como feito":"Reaberto");
   else if (act==="edit") startEdit(it);
   else if (act==="askdel"){ confirmDel=id; render(); }
   else if (act==="nodel"){ confirmDel=null; render(); }
-  else if (act==="del"){ confirmDel=null; if (editingId===it.id) resetForm(); await save(()=>store.remove(it.id),"Eliminado"); }
+  else if (act==="del"){ confirmDel=null; if (editingId===it.id) resetForm(); const paths=photosOf(it.id).map(p=>p.path); if (await save(()=>store.remove(it.id),"Eliminado")) { extra.removeFiles(paths).catch(()=>{}); if (V4) extra.load().then(onChange).catch(()=>{}); } }
+  else if (act==="hist"){ openHist.has(id) ? openHist.delete(id) : openHist.add(id); render(); }
+  else if (act==="delupd"){ if (el.dataset.sure){ await save(()=>extra.remove("updates",id),"Atualização apagada"); } else { el.dataset.sure="1"; el.textContent="Apagar?"; } }
+  else if (act==="delphoto"){ if (el.dataset.sure){ const p=photos.find(x=>x.id===id); await save(async()=>{ await extra.remove("photos",id); if (p) await extra.removeFiles([p.path]); },"Foto apagada"); } else { el.dataset.sure="1"; el.textContent="Apagar?"; } }
+  else if (act==="zoom"){ if (!el.src) return; const v=document.createElement("div"); v.className="viewer"; v.innerHTML=`<img src="${esc(el.src)}" alt="Foto">`; v.onclick=()=>v.remove(); document.body.appendChild(v); }
   else if (act==="fly"){ map.setView([it.lat,it.lng],17); const m=markers.get(it.id); if (m) m.openPopup(); }
   else if (act==="notes"){ if (el.classList.contains("notes") && !el.classList.contains("long")) return; openOnMap(it); }
 });
 setInterval(render, 5*60*1000);
 
 /* ---------- start ---------- */
-onChange = render;
+onChange = () => { render(); if ($("#savedRow") && !$("#savedRow").hidden) fillSaved(); };
 async function showApp(email){
   $("#loginBox").hidden=true; $("#app").hidden=false; map.invalidateSize();
   $("#whoAmI").innerHTML = email ? `Sessão iniciada como ${esc(email)} <button class="ghost" id="logout" style="padding:2px 8px;font-size:.78rem">Sair</button>` : "";
   const lo=$("#logout"); if (lo) lo.onclick = async()=>{ await sb.auth.signOut(); location.reload(); };
   if (!DEMO){ const { error } = await sb.from("reminders").select("flag,private,owner").limit(1); V2 = !error;
-    if (V2){ const r = await sb.from("reminders").select("flag_other").limit(1); V3 = !r.error; } }
+    if (V2){ const r = await sb.from("reminders").select("flag_other").limit(1); V3 = !r.error; }
+    if (V3){ const r = await sb.from("reminder_updates").select("id").limit(1); V4 = !r.error; } }
+  fillFlagOptions();
   me = nameForEmail(email); fillWho(me);
-  $("#tabs").hidden = !V2; $("#flagField").hidden = !V3; $("#flagFilter").hidden = !V3; $("#v2Banner").hidden = V3;
+  $("#tabs").hidden = !V2; $("#flagField").hidden = !V3; $("#flagFilter").hidden = !V3; $("#v2Banner").hidden = V3; $("#v4Banner").hidden = !V3 || V4; $("#savedRow").hidden = !V4;
   $("#fFlag").required = V3;
   if (!V2) scope = "team";
   legend.addTo(map);
+  if (V4){ try { await extra.load(); extra.subscribe(); fillSaved(); } catch(e){ console.error(e); } }
   try { await store.load(); store.subscribe(); }
   catch(e){ $("#list").innerHTML = `<div class="empty">Não foi possível carregar a lista. O seu email pode ainda não estar na lista da equipa. Peça a quem configurou o site para o adicionar.</div>`; }
 }
