@@ -343,7 +343,7 @@ async function fillPhotoUrls(){
 }
 async function save(fn, ok){
   try { await fn(); if (ok) toast(ok); return true; }
-  catch(e){ console.error(e); toast("Não foi possível guardar: " + (e.message || "verifique a ligação")); return false; }
+  catch(e){ console.error(e); toast(/reminders_flag_check/.test(e.message||"") ? "Este tipo ainda não está ativo: falta correr no Supabase o ficheiro tipo-gestao-viaturas.sql." : "Não foi possível guardar: " + (e.message || "verifique a ligação")); return false; }
 }
 
 /* ---------- dates ---------- */
@@ -364,7 +364,7 @@ const pinLayer = L.layerGroup().addTo(map);
 let draftPin = null, fitted = false, markers = new Map();
 // Types: fill colour and (optional) border colour. Late reminders use their own pin (big red with "!").
 const FLAGS = { Espectro:{c:"#8340c8"}, RED:{c:"#f2c200"}, ITED:{c:"#2e9e44",b:"#ffffff"}, Postal:{c:"#ffffff",b:"#d32f2f"}, IAs:{c:"#4fc3f7"},
-  "Gestão de Edifício":{c:"#8d5524",v4:true}, "Gestão de Equipamentos":{c:"#ef6c00",v4:true}, Outro:{c:"#4a5260"} };
+  "Gestão de Edifício":{c:"#8d5524",v4:true}, "Gestão de Equipamentos":{c:"#ef6c00",v4:true}, "Gestão de Viaturas":{c:"#c2185b",v4:true}, Outro:{c:"#4a5260"} };
 // Types the database accepts right now (the two "Gestão" types need novidades-dezembro.sql).
 const flagKeys = () => Object.keys(FLAGS).filter(k => V4 || !FLAGS[k].v4);
 const flagStyle = f => FLAGS[f] ? `--f:${FLAGS[f].c};--b:${FLAGS[f].b||FLAGS[f].c}` : "--f:#999";
