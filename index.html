@@ -170,6 +170,10 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 .mbox .upbtn{width:120px;height:120px}
 .mbox .mact{display:flex;gap:6px;flex-wrap:wrap}
 .mbox .mact a{align-self:center;font-size:.88rem}
+/* Link to termos.html (login box and end of the list) */
+.terms{margin:0;font-size:.82rem;color:var(--muted)}
+.terms a{color:inherit}
+.terms a:hover{color:var(--fg)}
 [hidden]{display:none!important}
 @media (max-width:860px){
   .app{grid-template-columns:1fr;grid-template-rows:42vh auto;height:auto}
@@ -189,6 +193,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
     <div style="display:flex;gap:8px"><button class="primary" type="submit" style="flex:1">Entrar</button><button class="ghost" type="button" id="signupBtn">Criar conta</button></div>
   </form>
   <p id="loginMsg" style="margin:0;font-size:.9rem;color:var(--muted)"></p>
+  <p class="terms">Ao entrar, aceita os <a href="termos.html">Termos e condições</a>.</p>
 </div>
 
 <div class="app" id="app" hidden>
@@ -264,6 +269,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
     </div>
     <div class="pin-count" id="pinCount"></div>
     <div id="list"></div>
+    <p class="terms"><a href="termos.html" target="_blank" rel="noopener">Termos e condições</a></p>
   </div>
   <div style="position:relative;min-height:300px">
     <div id="map"></div>
