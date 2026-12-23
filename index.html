@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pendentes DEM</title>
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <style>
@@ -29,6 +33,7 @@ body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-
 #map{height:100%;min-height:300px;background:var(--line)}
 header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
 h1{font-family:var(--display);font-weight:700;font-size:1.7rem;margin:0}
+h1 .logo{width:1.25em;height:1.25em;vertical-align:-.28em;margin-right:.35em}
 .who-am-i{font-size:.82rem;color:var(--muted);display:flex;gap:8px;align-items:center}
 .counts{display:flex;gap:6px;flex-wrap:wrap}
 .chip{font-family:var(--mono);font-size:.76rem;padding:3px 9px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted)}
@@ -172,7 +177,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
 <body>
 
 <div class="login" id="loginBox" hidden>
-  <h1>Pendentes DEM</h1>
+  <h1><img class="logo" src="icone.svg" alt="">Pendentes DEM</h1>
   <p style="margin:0;color:var(--muted)">Entre com o seu email de trabalho. Na primeira vez, escolha <b>Criar conta</b> e defina uma palavra-passe.</p>
   <form id="loginForm" style="display:flex;flex-direction:column;gap:10px">
     <input id="loginEmail" type="email" required placeholder="nome@exemplo.pt" autocomplete="email">
@@ -186,7 +191,7 @@ body:has(#loginBox:not([hidden])){background:linear-gradient(rgba(12,20,36,.35),
   <div class="side">
     <header>
       <div>
-        <h1>Pendentes DEM</h1>
+        <h1><img class="logo" src="icone.svg" alt="">Pendentes DEM</h1>
         <div class="who-am-i" id="whoAmI"></div>
       </div>
       <div class="counts" id="counts"></div>
